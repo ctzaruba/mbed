@@ -1,0 +1,22 @@
+# Created by .ignore support plugin (hsz.mobi)
+
+# system files
+.DS_Store
+
+# IDEs
+.idea
+
+# packaging systems files
+node_modules
+
+# Logs
+logs
+*.log
+
+# Runtime data
+pids
+*.pid
+*.seed
+
+*.pyc
+build
