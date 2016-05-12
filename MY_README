@@ -12,5 +12,8 @@ NUCLEO_L053R8:
 NUCLEO_F411RE:
 ./build.py -m NUCLEO_F411RE -t GCC_ARM -r -U -u -d -F -c
 
+NUCLEO_F429ZI:
+./build.py -m NUCLEO_F429ZI -t GCC_ARM -r -e -u -U -d -F -c
+
 Vyčištění temp souborů:
 find ./../build -name ".temp" -depth -exec rm -rf {} \;

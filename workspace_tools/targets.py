@@ -760,6 +760,17 @@ class BYZANCE_YODAG2(Target):
             "target":"Byzance-YodaG2",
         }
 
+class NUCLEO_F429ZI(Target):
+    def __init__(self):
+        Target.__init__(self)
+        self.core = "Cortex-M4F"
+        self.extra_labels = ['STM', 'STM32F4', 'STM32F429', 'STM32F429ZI']
+        self.supported_toolchains = ["ARM", "uARM", "GCC_ARM", "IAR"]
+        self.default_toolchain = "uARM"
+        self.progen = {
+            "target":"nucleo-f429zi",
+        }
+
 class NUCLEO_F030R8(Target):
     def __init__(self):
         Target.__init__(self)
@@ -2216,6 +2227,7 @@ TARGETS = [
 
     ### STMicro ###
     BYZANCE_YODAG2(),
+    NUCLEO_F429ZI(),
     B96B_F446VE(),
     NUCLEO_F030R8(),
     NUCLEO_F031K6(),
