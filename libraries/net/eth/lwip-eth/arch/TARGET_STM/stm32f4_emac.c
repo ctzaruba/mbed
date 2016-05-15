@@ -15,6 +15,23 @@
  * @{
  */
 
+/**
+ * LAN8742 implementation by David Hradek (david@hradyho.net)
+ * Changes inspired by CycloneTCP LAN8742 drivers.
+ */
+
+#if !defined(USE_PHY_DP83848) && !defined(USE_PHY_LAN8742)
+    #define USE_PHY_DP83848 (1)
+#endif
+
+#if !defined(PHY_ADDRESS)
+    #define PHY_ADDRESS 0x01
+#endif
+
+#if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
+    #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
+#endif
+
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
 #define PHY_TASK_WAIT           (200)
@@ -61,7 +78,53 @@ void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
     if (heth->Instance == ETH) {
         /* Peripheral clock enable */
 
-#if defined (STM32F407)
+#if defined (USE_NUCLEO144_PHY_PINSET)
+        __ETH_CLK_ENABLE();
+        
+        __GPIOA_CLK_ENABLE();
+        __GPIOB_CLK_ENABLE();
+        __GPIOC_CLK_ENABLE();
+        __GPIOG_CLK_ENABLE();
+        
+        /**ETH GPIO Configuration    
+        PC1     ------> ETH_MDC
+        PA1     ------> ETH_REF_CLK
+        PA2     ------> ETH_MDIO
+        PA7     ------> ETH_CRS_DV
+        PC4     ------> ETH_RXD0
+        PC5     ------> ETH_RXD1
+        PB13     ------> ETH_TXD1
+        PG11     ------> ETH_TX_EN
+        PG13     ------> ETH_TXD0 
+        */
+        GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_4|GPIO_PIN_5;
+        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+        GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_2|GPIO_PIN_7;
+        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+        GPIO_InitStruct.Pin = GPIO_PIN_13;
+        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+        GPIO_InitStruct.Pin = GPIO_PIN_11|GPIO_PIN_13;
+        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOG, &GPIO_InitStruct);
+#else
         __ETH_CLK_ENABLE();
         
         __GPIOA_CLK_ENABLE();
@@ -100,53 +163,6 @@ void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
         GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
         HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 #endif
-#if defined (STM32F429A)
-        __ETH_CLK_ENABLE();
-        
-        __GPIOA_CLK_ENABLE();
-        __GPIOB_CLK_ENABLE();
-        __GPIOC_CLK_ENABLE();
-        __GPIOG_CLK_ENABLE();
-        
-        /**ETH GPIO Configuration    
-        PC1     ------> ETH_MDC
-        PA1     ------> ETH_REF_CLK
-        PA2     ------> ETH_MDIO
-        PA7     ------> ETH_CRS_DV
-        PC4     ------> ETH_RXD0
-        PC5     ------> ETH_RXD1
-        PB13     ------> ETH_TXD1
-        PG11     ------> ETH_TX_EN
-        PG13     ------> ETH_TXD0 
-        */
-        GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_4|GPIO_PIN_5;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
-
-        GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_2|GPIO_PIN_7;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-        GPIO_InitStruct.Pin = GPIO_PIN_13;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-        GPIO_InitStruct.Pin = GPIO_PIN_11|GPIO_PIN_13;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOG, &GPIO_InitStruct);
-#endif
         /* Peripheral interrupt init*/
         /* Sets the priority grouping field */
         HAL_NVIC_SetPriorityGrouping(NVIC_PRIORITYGROUP_4);
@@ -162,26 +178,7 @@ void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
 {
     if (heth->Instance == ETH) {
         /* Peripheral clock disable */
-#if defined (STM32F407)
-        __ETH_CLK_DISABLE();
-        /**ETH GPIO Configuration
-           PC1     ------> ETH_MDC
-           PA1     ------> ETH_REF_CLK
-           PA2     ------> ETH_MDIO
-           PA7     ------> ETH_CRS_DV
-           PC4     ------> ETH_RXD0
-           PC5     ------> ETH_RXD1
-           PB11     ------> ETH_TX_EN
-           PB12     ------> ETH_TXD0
-           PB13     ------> ETH_TXD1
-         */
-        HAL_GPIO_DeInit(GPIOC, GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5);
-
-        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7);
-
-        HAL_GPIO_DeInit(GPIOB, GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13);
-#endif
-#if defined (STM32F429)
+#if defined (USE_NUCLEO144_PHY_PINSET)
         __ETH_CLK_DISABLE();
         /**ETH GPIO Configuration    
         PC1     ------> ETH_MDC
@@ -201,6 +198,24 @@ void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
         HAL_GPIO_DeInit(GPIOB, GPIO_PIN_13);
 
         HAL_GPIO_DeInit(GPIOG, GPIO_PIN_11|GPIO_PIN_13);
+#else
+        __ETH_CLK_DISABLE();
+        /**ETH GPIO Configuration
+           PC1     ------> ETH_MDC
+           PA1     ------> ETH_REF_CLK
+           PA2     ------> ETH_MDIO
+           PA7     ------> ETH_CRS_DV
+           PC4     ------> ETH_RXD0
+           PC5     ------> ETH_RXD1
+           PB11     ------> ETH_TX_EN
+           PB12     ------> ETH_TXD0
+           PB13     ------> ETH_TXD1
+         */
+        HAL_GPIO_DeInit(GPIOC, GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5);
+
+        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7);
+
+        HAL_GPIO_DeInit(GPIOB, GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13);
 #endif
         /* Peripheral interrupt Deinit*/
         HAL_NVIC_DisableIRQ(ETH_IRQn);
@@ -251,7 +266,7 @@ static void stm32f4_low_level_init(struct netif *netif)
     heth.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
     heth.Init.Speed = ETH_SPEED_10M;
     heth.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
-    heth.Init.PhyAddress = 1;
+    heth.Init.PhyAddress = PHY_ADDRESS;
 #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
     MACAddr[0] = MBED_MAC_ADDR_0;
     MACAddr[1] = MBED_MAC_ADDR_1;
@@ -303,6 +318,7 @@ static void stm32f4_low_level_init(struct netif *netif)
 
     /**** Configure PHY to generate an interrupt when Eth Link state changes ****/
     /* Read Register Configuration */
+#if defined(USE_PHY_DP83848)
     HAL_ETH_ReadPHYRegister(&heth, PHY_MICR, &regvalue);
 
     regvalue |= (PHY_MICR_INT_EN | PHY_MICR_INT_OE);
@@ -317,6 +333,16 @@ static void stm32f4_low_level_init(struct netif *netif)
 
     /* Enable Interrupt on change of link status */
     HAL_ETH_WritePHYRegister(&heth, PHY_MISR, regvalue);
+#endif // defined(USE_PHY_DP83848)
+#if defined(USE_PHY_LAN8742)
+    HAL_ETH_ReadPHYRegister(&heth, PHY_IMR, &regvalue);
+
+    regvalue |= (IMR_AN_COMPLETE | IMR_LINK_DOWN);
+
+    /* Enable Interrupts */
+    HAL_ETH_WritePHYRegister(&heth, PHY_IMR, regvalue);
+#endif // defined(USE_PHY_LAN8742)
+    
 #endif
 }
 
@@ -530,6 +556,7 @@ static void stm32f4_phy_task(void *arg)
     
     while (1) {
         uint32_t status;
+#if defined(USE_PHY_DP83848)
         if (HAL_ETH_ReadPHYRegister(&heth, PHY_SR, &status) == HAL_OK) {
             if ((status & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
@@ -539,7 +566,19 @@ static void stm32f4_phy_task(void *arg)
             
             phy_status = status;
         }
-        
+#endif // defined(USE_PHY_DP83848)
+#if defined(USE_PHY_LAN8742)
+        if (HAL_ETH_ReadPHYRegister(&heth, PHY_BSR, &status) == HAL_OK) {
+            if ((status & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
+                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+            } else if (!(status & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
+                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
+            }
+            
+            phy_status = status;
+        }
+#endif // defined(USE_PHY_LAN8742)
+
         osDelay(PHY_TASK_WAIT);
     }
 }
