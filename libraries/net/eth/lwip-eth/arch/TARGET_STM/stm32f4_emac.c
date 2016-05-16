@@ -267,15 +267,24 @@ static void stm32f4_low_level_init(struct netif *netif)
     heth.Init.Speed = ETH_SPEED_10M;
     heth.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     heth.Init.PhyAddress = PHY_ADDRESS;
-#if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
-    MACAddr[0] = MBED_MAC_ADDR_0;
-    MACAddr[1] = MBED_MAC_ADDR_1;
-    MACAddr[2] = MBED_MAC_ADDR_2;
-    MACAddr[3] = MBED_MAC_ADDR_3;
-    MACAddr[4] = MBED_MAC_ADDR_4;
-    MACAddr[5] = MBED_MAC_ADDR_5;
+#if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
+    MACAddr[0] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 0);
+    MACAddr[1] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 1);
+    MACAddr[2] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 2);
+    MACAddr[3] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 3);
+    MACAddr[4] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 4);
+    MACAddr[5] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 5);
 #else
-	mbed_mac_address((char *)MACAddr);
+    #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
+        MACAddr[0] = MBED_MAC_ADDR_0;
+        MACAddr[1] = MBED_MAC_ADDR_1;
+        MACAddr[2] = MBED_MAC_ADDR_2;
+        MACAddr[3] = MBED_MAC_ADDR_3;
+        MACAddr[4] = MBED_MAC_ADDR_4;
+        MACAddr[5] = MBED_MAC_ADDR_5;
+    #else
+        mbed_mac_address((char *)MACAddr);
+    #endif
 #endif
     heth.Init.MACAddr = &MACAddr[0];
     heth.Init.RxMode = ETH_RXINTERRUPT_MODE;

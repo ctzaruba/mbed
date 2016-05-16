@@ -162,6 +162,10 @@
 
 /* Section 1 : Ethernet peripheral configuration */
 
+// MAC Address:
+#define USE_BYZANCE_OTP_MAC_ADDRESS (1)
+#define BYZANCE_OTP_MAC_ADDRESS_START_ADDR (0x1FFF7800)
+
 //HW variants (uncomment only one):
 //#define USE_PHY_DP83848 (1)
 #define USE_PHY_LAN8742 (1)
