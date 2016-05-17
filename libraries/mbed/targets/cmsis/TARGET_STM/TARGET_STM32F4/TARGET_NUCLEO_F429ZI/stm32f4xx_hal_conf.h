@@ -163,8 +163,13 @@
 /* Section 1 : Ethernet peripheral configuration */
 
 // MAC Address:
+// BYZANCE_OTP_MAC_ADDRESS_SECTOR = OTP sector with MAC address (0-15)
+//                                - uses 6 bytes from first not 0x00 byte
+//                                - example OTP sector 0 : 0x00 0x00 0xBE 0x12 0x34 0x56 0x78 0x9A 0xBC 0xDE ...
+//                                                                   ^ from here ....... to here ^
+//                                                                     MAC address will be: BE:12:34:56:78:94
 #define USE_BYZANCE_OTP_MAC_ADDRESS (1)
-#define BYZANCE_OTP_MAC_ADDRESS_START_ADDR (0x1FFF7800)
+#define BYZANCE_OTP_MAC_ADDRESS_SECTOR 0
 
 //HW variants (uncomment only one):
 //#define USE_PHY_DP83848 (1)
