@@ -74,12 +74,19 @@ static void init_netif(ip_addr_t *ipaddr, ip_addr_t *netmask, ip_addr_t *gw) {
 static void set_mac_address(void) {
 #if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
     char mac[6];
-    mac[0] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 0);
-    mac[1] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 1);
-    mac[2] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 2);
-    mac[3] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 3);
-    mac[4] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 4);
-    mac[5] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 5);
+    int macOffset = 0;
+    while(macOffset < (32-6)) {
+        if ((*(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset)) != 0x00) {
+            break;
+        }
+        ++macOffset;
+    }
+    mac[0] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 0);
+    mac[1] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 1);
+    mac[2] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 2);
+    mac[3] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 3);
+    mac[4] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 4);
+    mac[5] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 5);
     snprintf(mac_addr, 19, "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
 #else
     #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)

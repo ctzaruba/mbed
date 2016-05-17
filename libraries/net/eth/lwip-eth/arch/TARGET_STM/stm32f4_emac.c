@@ -268,12 +268,20 @@ static void stm32f4_low_level_init(struct netif *netif)
     heth.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     heth.Init.PhyAddress = PHY_ADDRESS;
 #if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
-    MACAddr[0] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 0);
-    MACAddr[1] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 1);
-    MACAddr[2] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 2);
-    MACAddr[3] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 3);
-    MACAddr[4] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 4);
-    MACAddr[5] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + 5);
+    char mac[6];
+    int macOffset = 0;
+    while(macOffset < (32-6)) {
+        if ((*(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset)) != 0x00) {
+            break;
+        }
+        ++macOffset;
+    }
+    MACAddr[0] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 0);
+    MACAddr[1] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 1);
+    MACAddr[2] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 2);
+    MACAddr[3] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 3);
+    MACAddr[4] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 4);
+    MACAddr[5] = *(volatile char *)(BYZANCE_OTP_MAC_ADDRESS_START_ADDR + macOffset + 5);
 #else
     #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
         MACAddr[0] = MBED_MAC_ADDR_0;
