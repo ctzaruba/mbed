@@ -1085,7 +1085,7 @@ class ARCH_MAX(Target):
     def __init__(self):
         Target.__init__(self)
         self.core = "Cortex-M4F"
-        self.extra_labels = ['STM', 'STM32F4', 'STM32F407', 'STM32F407VG']
+        self.extra_labels = ['STM', 'STM32F4', 'STM32F407', 'STM32F407VG', 'STM32F407VG_DISCO']
         self.supported_toolchains = ["ARM", "uARM", "GCC_ARM"]
         self.supported_form_factors = ["ARDUINO"]
         self.macros = ['LSI_VALUE=32000']
@@ -1135,7 +1135,7 @@ class DISCO_F407VG(Target):
     def __init__(self):
         Target.__init__(self)
         self.core = "Cortex-M4F"
-        self.extra_labels = ['STM', 'STM32F4', 'STM32F407', 'STM32F407VG']
+        self.extra_labels = ['STM', 'STM32F4', 'STM32F407', 'STM32F407VG', 'STM32F407VG_DISCO']
         self.supported_toolchains = ["ARM", "uARM", "GCC_ARM"]
         self.progen = {
             "target":"disco-f407vg",
