@@ -3,6 +3,23 @@ Kompilujeme tyto targety:
 BYZANCE_YODAG2:
 ./build.py -m BYZANCE_YODAG2 -t GCC_ARM -r -e -u -U -d -F -c
 
+BYZANCE_YODAG2_BOOTLOADER:
+./build.py -m BYZANCE_YODAG2_BOOTLOADER -t GCC_ARM -r -e -u -U -d -F -c
+
+BYZANCE_WRLSKITG2:
+./build.py -m BYZANCE_WRLSKITG2 -t GCC_ARM -r -c
+
+BYZANCE_WRLSKITG2_BOOTLOADER:
+./build.py -m BYZANCE_WRLSKITG2_BOOTLOADER -t GCC_ARM -r -c
+
+BYZANCE_BUSKITG2:
+./build.py -m BYZANCE_BUSKITG2 -t GCC_ARM -r -c
+
+BYZANCE_BUSKITG2_BOOTLOADER:
+./build.py -m BYZANCE_BUSKITG2_BOOTLOADER -t GCC_ARM -r -c
+
+Others:
+
 DISCO_F407VG:
 ./build.py -m DISCO_F407VG -t GCC_ARM -r -e -u -U -d -F -c
 

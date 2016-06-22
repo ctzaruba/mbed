@@ -753,11 +753,76 @@ class BYZANCE_YODAG2(Target):
         self.core = "Cortex-M4F"
         self.extra_labels = ['STM', 'STM32F4', 'STM32F407', 'STM32F407VG']
         self.supported_toolchains = ["ARM", "uARM", "IAR", "GCC_ARM"]
-        self.default_toolchain = "uARM"
-        self.supported_form_factors = ["ARDUINO"]
+        self.default_toolchain = "GCC_ARM"
+        self.supported_form_factors = []
         self.detect_code = ["0740"]
         self.progen = {
             "target":"Byzance-YodaG2",
+        }
+
+class BYZANCE_YODAG2_BOOTLOADER(Target):
+    def __init__(self):
+        Target.__init__(self)
+        self.core = "Cortex-M4F"
+        self.extra_labels = ['STM', 'STM32F4', 'STM32F417', 'STM32F417VE']
+        self.supported_toolchains = ["ARM", "uARM", "IAR", "GCC_ARM"]
+        self.default_toolchain = "GCC_ARM"
+        self.supported_form_factors = []
+        self.detect_code = ["0740"]
+        self.progen = {
+            "target":"Byzance-YodaG2-bootloader",
+        }
+
+class BYZANCE_WRLSKITG2(Target):
+    def __init__(self):
+        Target.__init__(self)
+        self.core = "Cortex-M0"
+        self.extra_labels = ['STM', 'STM32F0', 'STM32F030CC']
+        self.supported_toolchains = ["ARM", "uARM", "IAR", "GCC_ARM"]
+        self.default_toolchain = "GCC_ARM"
+        self.supported_form_factors = []
+        self.detect_code = ["0725"]
+        self.progen = {
+            "target":"Byzance-WrlsKitG2",
+        }
+
+class BYZANCE_WRLSKITG2_BOOTLOADER(Target):
+    def __init__(self):
+        Target.__init__(self)
+        self.core = "Cortex-M0"
+        self.extra_labels = ['STM', 'STM32F0', 'STM32F030CC']
+        self.supported_toolchains = ["ARM", "uARM", "IAR", "GCC_ARM"]
+        self.default_toolchain = "GCC_ARM"
+        self.supported_form_factors = []
+        self.detect_code = ["0725"]
+        self.progen = {
+            "target":"Byzance-WrlsKitG2-bootloader",
+        }
+
+class BYZANCE_BUSKITG2(Target):
+    def __init__(self):
+        Target.__init__(self)
+        self.core = "Cortex-M0"
+        self.extra_labels = ['STM', 'STM32F0', 'STM32F030CC']
+        self.supported_toolchains = ["ARM", "uARM", "IAR", "GCC_ARM"]
+        self.default_toolchain = "GCC_ARM"
+        self.supported_form_factors = []
+        self.detect_code = ["0725"]
+        self.progen = {
+            "target":"Byzance-BusKitG2",
+        }
+
+class BYZANCE_BUSKITG2_BOOTLOADER(Target):
+    def __init__(self):
+        Target.__init__(self)
+        self.core = "Cortex-M0"
+        self.extra_labels = ['STM', 'STM32F0', 'STM32F030CC']
+        self.supported_toolchains = ["ARM", "uARM", "IAR", "GCC_ARM"]
+        self.default_toolchain = "GCC_ARM"
+        self.supported_form_factors = []
+        self.detect_code = ["0725"]
+        self.progen = {
+            "target":"Byzance-BusKitG2-bootloader",
         }
 
 class NUCLEO_F429ZI(Target):
@@ -2227,6 +2292,11 @@ TARGETS = [
 
     ### STMicro ###
     BYZANCE_YODAG2(),
+    BYZANCE_YODAG2_BOOTLOADER(),
+    BYZANCE_WRLSKITG2(),
+    BYZANCE_WRLSKITG2_BOOTLOADER(),
+    BYZANCE_BUSKITG2(),
+    BYZANCE_BUSKITG2_BOOTLOADER(),
     NUCLEO_F429ZI(),
     B96B_F446VE(),
     NUCLEO_F030R8(),

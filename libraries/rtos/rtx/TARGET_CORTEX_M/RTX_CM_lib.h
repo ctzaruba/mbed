@@ -262,6 +262,9 @@ osThreadDef_t os_thread_def_main = {(os_pthread)main, osPriorityNormal, 0, NULL}
 #elif defined(TARGET_STM32F407) || defined(TARGET_F407VG)
 #define INITIAL_SP            (0x20020000UL)
 
+#elif defined(TARGET_STM32F417) || defined(TARGET_F417VE)
+#define INITIAL_SP            (0x20020000UL)
+
 #elif defined(TARGET_STM32F401RE)
 #define INITIAL_SP            (0x20018000UL)
 
@@ -301,7 +304,7 @@ osThreadDef_t os_thread_def_main = {(os_pthread)main, osPriorityNormal, 0, NULL}
 #elif defined(TARGET_STM32F072RB)
 #define INITIAL_SP            (0x20004000UL)
 
-#elif defined(TARGET_STM32F091RC)
+#elif defined(TARGET_STM32F091RC) || defined(TARGET_STM32F030CC)
 #define INITIAL_SP            (0x20008000UL)
 
 #elif defined(TARGET_STM32F401VC)

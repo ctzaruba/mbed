@@ -33,7 +33,7 @@
 
 #include "cmsis.h"
 
-#if defined(TARGET_STM32F070RB)
+#if defined(TARGET_STM32F070RB) || defined(TARGET_STM32F030CC)
 void sleep(void) {
     TIM_HandleTypeDef TimMasterHandle;
 

@@ -52,6 +52,11 @@ static uint32_t serial_irq_ids[UART_NUM] = {0, 0};
 
 static uint32_t serial_irq_ids[UART_NUM] = {0};
 
+#elif defined (TARGET_STM32F030CC)
+#define UART_NUM (6)
+
+static uint32_t serial_irq_ids[UART_NUM] = {0, 0, 0, 0, 0, 0};
+
 #else
 #define UART_NUM (4)
 
