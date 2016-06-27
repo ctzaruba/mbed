@@ -166,6 +166,22 @@
 
 /* Section 1 : Ethernet peripheral configuration */
 
+// MAC Address:
+// BYZANCE_OTP_MAC_ADDRESS_SECTOR = OTP sector with MAC address (0-15)
+//                                - uses 6 bytes from first not 0x00 byte
+//                                - example OTP sector 0 : 0x00 0x00 0xBE 0x12 0x34 0x56 0x78 0x9A 0xBC 0xDE ...
+//                                                                   ^ from here ....... to here ^
+//                                                                     MAC address will be: BE:12:34:56:78:94
+#define USE_BYZANCE_OTP_MAC_ADDRESS (1)
+#define BYZANCE_OTP_MAC_ADDRESS_SECTOR 0
+
+//HW variants (uncomment only one):
+//#define USE_PHY_DP83848 (1)
+#define USE_PHY_LAN8742 (1)
+
+// Pinset:
+//#define USE_NUCLEO144_PHY_PINSET (1)
+
 /* MAC ADDRESS: MAC_ADDR0:MAC_ADDR1:MAC_ADDR2:MAC_ADDR3:MAC_ADDR4:MAC_ADDR5 */
 #define MAC_ADDR0   2
 #define MAC_ADDR1   0
@@ -214,6 +230,10 @@
   
 /* Section 4: Extended PHY Registers */
 
+// DP83848:
+#if defined(USE_PHY_DP83848)
+#define PHY_ADDRESS             0x01
+     
 #define PHY_SR                          ((uint16_t)0x10)    /*!< PHY status register Offset                      */
 #define PHY_MICR                        ((uint16_t)0x11)    /*!< MII Interrupt Control Register                  */
 #define PHY_MISR                        ((uint16_t)0x12)    /*!< MII Interrupt Status and Misc. Control Register */
@@ -227,6 +247,24 @@
 
 #define PHY_MISR_LINK_INT_EN            ((uint16_t)0x0020)  /*!< Enable Interrupt on change of link status       */
 #define PHY_LINK_INTERRUPT              ((uint16_t)0x2000)  /*!< PHY link status interrupt mask                  */
+#endif // defined(USE_PHY_DP83848)
+     
+// LAN8742:
+#if defined(USE_PHY_LAN8742)
+#define PHY_ADDRESS             0x00
+
+#define PHY_IMR                 0x1E
+#define PHY_SR                  0x1F
+
+#define PHY_LINK_STATUS         (1 << 2)
+
+#define PHY_SPEED_STATUS        ((uint16_t)0x0004)  /*!< PHY Speed mask                                  */
+#define PHY_DUPLEX_STATUS       ((uint16_t)0x0010)  /*!< PHY Duplex mask                                 */
+
+//IMR register
+#define IMR_AN_COMPLETE         (1 << 6)
+#define IMR_LINK_DOWN           (1 << 4)
+#endif // defined(USE_PHY_LAN8742)
 
 /* Includes ------------------------------------------------------------------*/
 /**

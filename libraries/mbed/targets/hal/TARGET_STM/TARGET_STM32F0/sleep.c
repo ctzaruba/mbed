@@ -33,7 +33,7 @@
 
 #include "cmsis.h"
 
-#if defined(TARGET_STM32F070RB) || defined(TARGET_STM32F030CC)
+#if defined(TARGET_STM32F070RB)
 void sleep(void) {
     TIM_HandleTypeDef TimMasterHandle;
 
@@ -49,7 +49,7 @@ void sleep(void) {
     __HAL_TIM_ENABLE_IT(&TimMasterHandle, (TIM_IT_CC2 | TIM_IT_UPDATE));
 }
 
-#elif defined(TARGET_STM32F030R8) || defined (TARGET_STM32F051R8)
+#elif defined(TARGET_STM32F030R8) || defined (TARGET_STM32F051R8) || defined(TARGET_STM32F030CC)
 void sleep(void) {
     // Stop HAL systick
     HAL_SuspendTick();
@@ -76,7 +76,7 @@ void sleep(void) {
 }
 #endif
 
-#if defined(TARGET_STM32F030R8) || defined (TARGET_STM32F051R8)
+#if defined(TARGET_STM32F030R8) || defined (TARGET_STM32F051R8) || defined(TARGET_STM32F030CC)
 void deepsleep(void) {
     // Request to enter STOP mode with regulator in low power mode
     HAL_PWR_EnterSTOPMode(PWR_LOWPOWERREGULATOR_ON, PWR_STOPENTRY_WFI);

@@ -60,10 +60,6 @@
  extern "C" {
 #endif /* __cplusplus */
    
-
-/* APPLICATION_ADDRESS (after bootloader) */
-#define APPLICATION_ADDRESS 0x08010000
-
 /** @addtogroup Library_configuration_section
   * @{
   */
