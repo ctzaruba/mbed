@@ -1,10 +1,30 @@
 Kompilujeme tyto targety:
 
+/*
+   -r rtos
+   -e ethernet
+   -U USB host
+   -u USB device
+   -d DSP
+   -F FAT
+   -b ublox
+   -c clean
+*/
+
 BYZANCE_YODAG2:
 ./build.py -m BYZANCE_YODAG2 -t GCC_ARM -r -e -u -U -d -F -c
+./build.py -m BYZANCE_YODAG2 -t GCC_ARM -r -e -u -U -F -c  // Temporary WINDOWS version without DSP
 
 BYZANCE_YODAG2_BOOTLOADER:
 ./build.py -m BYZANCE_YODAG2_BOOTLOADER -t GCC_ARM -r -e -u -U -d -F -c
+./build.py -m BYZANCE_YODAG2_BOOTLOADER -t GCC_ARM -r -e -u -U -F -c // Temporary WINDOWS version without DSP
+
+/*
+TODO: z bootloaderu se můžou případně vyhodit hovna typu ethernet etc.,
+kvůli kterým to pak zbytečně kyne, příkaz může zůstat např. takto:
+dodatek: zkusil jsem to zkompilovat s vyhozenýma hovnama, ale velikost binárky zůstala stejná
+*/
+./build.py -m BYZANCE_YODAG2_BOOTLOADER -t GCC_ARM -u -F -c
 
 BYZANCE_WRLSKITG2:
 ./build.py -m BYZANCE_WRLSKITG2 -t GCC_ARM -r -c
