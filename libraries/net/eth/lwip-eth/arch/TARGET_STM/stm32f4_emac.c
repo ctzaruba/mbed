@@ -25,7 +25,7 @@
 #endif
 
 #if !defined(PHY_ADDRESS)
-    #define PHY_ADDRESS 0x01
+    #define PHY_ADDRESS 0x00
 #endif
 
 #if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
@@ -264,7 +264,7 @@ static void stm32f4_low_level_init(struct netif *netif)
     uint8_t MACAddr[6];
     heth.Instance = ETH;
     heth.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
-    heth.Init.Speed = ETH_SPEED_10M;
+    heth.Init.Speed = ETH_SPEED_100M;
     heth.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     heth.Init.PhyAddress = PHY_ADDRESS;
 #if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
@@ -352,13 +352,29 @@ static void stm32f4_low_level_init(struct netif *netif)
     /* Enable Interrupt on change of link status */
     HAL_ETH_WritePHYRegister(&heth, PHY_MISR, regvalue);
 #endif // defined(USE_PHY_DP83848)
+
 #if defined(USE_PHY_LAN8742)
+    /* Read Configuration and Enable Interrupts */
+
+    /*
+    NOTE:
+    Its not necessary to enable interrupts in PHY_IMR register here,
+    if you don't need LINK_DOWN interrupt.
+    
+    PROBLEM:
+    LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
+    but if you need to check if LINK is UP again (cable is reconnected),
+    LINK_DOWN interrupt is of course not generated so it's useles in this case. 
+    
+    SOLUTION:
+    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS  
+    */
+    
+    /*
     HAL_ETH_ReadPHYRegister(&heth, PHY_IMR, &regvalue);
-
-    regvalue |= (IMR_AN_COMPLETE | IMR_LINK_DOWN);
-
-    /* Enable Interrupts */
+    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);     
     HAL_ETH_WritePHYRegister(&heth, PHY_IMR, regvalue);
+    */
 #endif // defined(USE_PHY_LAN8742)
     
 #endif
@@ -574,28 +590,44 @@ static void stm32f4_phy_task(void *arg)
     
     while (1) {
         uint32_t status;
-#if defined(USE_PHY_DP83848)
+		#if defined(USE_PHY_DP83848)
         if (HAL_ETH_ReadPHYRegister(&heth, PHY_SR, &status) == HAL_OK) {
+        	// bit PHY_LINK_STATUS is ON now but during previous check it was OFF
             if ((status & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+            // bit PHY_LINK_STATUS is OFF now but during previous check it was ON
             } else if (!(status & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
             
             phy_status = status;
         }
-#endif // defined(USE_PHY_DP83848)
-#if defined(USE_PHY_LAN8742)
+		#endif // defined(USE_PHY_DP83848)
+
+		#if defined(USE_PHY_LAN8742)
+        /*
+		PROBLEM:
+		LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
+		but if you need to check if LINK is UP again (cable is reconnected),
+		LINK_DOWN interrupt is of course not generated so it's useles in this case.
+
+		SOLUTION:
+		LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
+		*/
+
         if (HAL_ETH_ReadPHYRegister(&heth, PHY_BSR, &status) == HAL_OK) {
-            if ((status & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
-                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-            } else if (!(status & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
-                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
+        
+        	// bit PHY_LINKED_STATUS is ON now but during previous check it was OFF
+        	if ((status & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS)) {
+        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+        		// bit PHY_LINK_STATUS is OFF now but during previous check it was ON
+        	} else if (!(status & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS)) {
+        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
             
             phy_status = status;
         }
-#endif // defined(USE_PHY_LAN8742)
+		#endif // defined(USE_PHY_LAN8742)
 
         osDelay(PHY_TASK_WAIT);
     }
