@@ -5,6 +5,9 @@
 
 # IDEs
 .idea
+*.cproject
+*.project
+.settings/*
 
 # packaging systems files
 node_modules
