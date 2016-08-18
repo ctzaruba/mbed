@@ -30,7 +30,7 @@
 #include "PeripheralNames.h"
 
 
-#if defined(TARGET_STM32F030R8) || defined(TARGET_STM32F070RB)
+#if defined(TARGET_STM32F030R8) || defined(TARGET_STM32F070RB) || defined(TARGET_STM32F030CC)
 
 // Timer selection
 #define TIM_MST TIM1
@@ -180,7 +180,7 @@ void us_ticker_init(void) {
     // Configure time base
     TimMasterHandle.Instance = TIM_MST;
     TimMasterHandle.Init.Period        = 0xFFFF;
-    TimMasterHandle.Init.Prescaler         = (uint32_t)(SystemCoreClock / 1000000) - 1; // 1 us tick
+    TimMasterHandle.Init.Prescaler         = (uint32_t)(SystemCoreClock / 1000000) - 1; // 1 �s tick
     TimMasterHandle.Init.ClockDivision     = 0;
     TimMasterHandle.Init.CounterMode       = TIM_COUNTERMODE_UP;
     HAL_TIM_Base_Init(&TimMasterHandle);
