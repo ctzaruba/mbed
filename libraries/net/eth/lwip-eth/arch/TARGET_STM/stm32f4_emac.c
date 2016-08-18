@@ -15,23 +15,6 @@
  * @{
  */
 
-/**
- * LAN8742 implementation by David Hradek (david@hradyho.net)
- * Changes inspired by CycloneTCP LAN8742 drivers.
- */
-
-#if !defined(USE_PHY_DP83848) && !defined(USE_PHY_LAN8742)
-    #define USE_PHY_DP83848 (1)
-#endif
-
-#if !defined(PHY_ADDRESS)
-    #define PHY_ADDRESS 0x00
-#endif
-
-#if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
-    #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
-#endif
-
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
 #define PHY_TASK_WAIT           (200)
@@ -77,56 +60,8 @@ void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
     GPIO_InitTypeDef GPIO_InitStruct;
     if (heth->Instance == ETH) {
         /* Peripheral clock enable */
-
-#if defined (USE_NUCLEO144_PHY_PINSET)
         __ETH_CLK_ENABLE();
-        
-        __GPIOA_CLK_ENABLE();
-        __GPIOB_CLK_ENABLE();
-        __GPIOC_CLK_ENABLE();
-        __GPIOG_CLK_ENABLE();
-        
-        /**ETH GPIO Configuration    
-        PC1     ------> ETH_MDC
-        PA1     ------> ETH_REF_CLK
-        PA2     ------> ETH_MDIO
-        PA7     ------> ETH_CRS_DV
-        PC4     ------> ETH_RXD0
-        PC5     ------> ETH_RXD1
-        PB13     ------> ETH_TXD1
-        PG11     ------> ETH_TX_EN
-        PG13     ------> ETH_TXD0 
-        */
-        GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_4|GPIO_PIN_5;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-        GPIO_InitStruct.Pin = GPIO_PIN_1|GPIO_PIN_2|GPIO_PIN_7;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-        GPIO_InitStruct.Pin = GPIO_PIN_13;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-        GPIO_InitStruct.Pin = GPIO_PIN_11|GPIO_PIN_13;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOG, &GPIO_InitStruct);
-#else
-        __ETH_CLK_ENABLE();
-        
         __GPIOA_CLK_ENABLE();
         __GPIOB_CLK_ENABLE();
         __GPIOC_CLK_ENABLE();
@@ -162,7 +97,7 @@ void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
         GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
         GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
         HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-#endif
+
         /* Peripheral interrupt init*/
         /* Sets the priority grouping field */
         HAL_NVIC_SetPriorityGrouping(NVIC_PRIORITYGROUP_4);
@@ -178,28 +113,8 @@ void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
 {
     if (heth->Instance == ETH) {
         /* Peripheral clock disable */
-#if defined (USE_NUCLEO144_PHY_PINSET)
         __ETH_CLK_DISABLE();
-        /**ETH GPIO Configuration    
-        PC1     ------> ETH_MDC
-        PA1     ------> ETH_REF_CLK
-        PA2     ------> ETH_MDIO
-        PA7     ------> ETH_CRS_DV
-        PC4     ------> ETH_RXD0
-        PC5     ------> ETH_RXD1
-        PB13     ------> ETH_TXD1
-        PG11     ------> ETH_TX_EN
-        PG13     ------> ETH_TXD0 
-        */
-        HAL_GPIO_DeInit(GPIOC, GPIO_PIN_1|GPIO_PIN_4|GPIO_PIN_5);
 
-        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_1|GPIO_PIN_2|GPIO_PIN_7);
-
-        HAL_GPIO_DeInit(GPIOB, GPIO_PIN_13);
-
-        HAL_GPIO_DeInit(GPIOG, GPIO_PIN_11|GPIO_PIN_13);
-#else
-        __ETH_CLK_DISABLE();
         /**ETH GPIO Configuration
            PC1     ------> ETH_MDC
            PA1     ------> ETH_REF_CLK
@@ -216,7 +131,7 @@ void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
         HAL_GPIO_DeInit(GPIOA, GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7);
 
         HAL_GPIO_DeInit(GPIOB, GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13);
-#endif
+
         /* Peripheral interrupt Deinit*/
         HAL_NVIC_DisableIRQ(ETH_IRQn);
     }
@@ -264,36 +179,18 @@ static void stm32f4_low_level_init(struct netif *netif)
     uint8_t MACAddr[6];
     heth.Instance = ETH;
     heth.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
-    heth.Init.Speed = ETH_SPEED_100M;
+    heth.Init.Speed = ETH_SPEED_10M;
     heth.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
-    heth.Init.PhyAddress = PHY_ADDRESS;
-#if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
-    char mac[6];
-    int startAddress = (0x1FFF7800) + (BYZANCE_OTP_MAC_ADDRESS_SECTOR*32);
-    int macOffset =  0;
-    while(macOffset < (32-6)) {
-        if ((*(volatile char *)(startAddress + macOffset)) != 0x00) {
-            break;
-        }
-        ++macOffset;
-    }
-    MACAddr[0] = *(volatile char *)(startAddress + macOffset + 0);
-    MACAddr[1] = *(volatile char *)(startAddress + macOffset + 1);
-    MACAddr[2] = *(volatile char *)(startAddress + macOffset + 2);
-    MACAddr[3] = *(volatile char *)(startAddress + macOffset + 3);
-    MACAddr[4] = *(volatile char *)(startAddress + macOffset + 4);
-    MACAddr[5] = *(volatile char *)(startAddress + macOffset + 5);
+    heth.Init.PhyAddress = 1;
+#if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
+    MACAddr[0] = MBED_MAC_ADDR_0;
+    MACAddr[1] = MBED_MAC_ADDR_1;
+    MACAddr[2] = MBED_MAC_ADDR_2;
+    MACAddr[3] = MBED_MAC_ADDR_3;
+    MACAddr[4] = MBED_MAC_ADDR_4;
+    MACAddr[5] = MBED_MAC_ADDR_5;
 #else
-    #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
-        MACAddr[0] = MBED_MAC_ADDR_0;
-        MACAddr[1] = MBED_MAC_ADDR_1;
-        MACAddr[2] = MBED_MAC_ADDR_2;
-        MACAddr[3] = MBED_MAC_ADDR_3;
-        MACAddr[4] = MBED_MAC_ADDR_4;
-        MACAddr[5] = MBED_MAC_ADDR_5;
-    #else
-        mbed_mac_address((char *)MACAddr);
-    #endif
+	mbed_mac_address((char *)MACAddr);
 #endif
     heth.Init.MACAddr = &MACAddr[0];
     heth.Init.RxMode = ETH_RXINTERRUPT_MODE;
@@ -336,7 +233,6 @@ static void stm32f4_low_level_init(struct netif *netif)
 
     /**** Configure PHY to generate an interrupt when Eth Link state changes ****/
     /* Read Register Configuration */
-#if defined(USE_PHY_DP83848)
     HAL_ETH_ReadPHYRegister(&heth, PHY_MICR, &regvalue);
 
     regvalue |= (PHY_MICR_INT_EN | PHY_MICR_INT_OE);
@@ -351,32 +247,6 @@ static void stm32f4_low_level_init(struct netif *netif)
 
     /* Enable Interrupt on change of link status */
     HAL_ETH_WritePHYRegister(&heth, PHY_MISR, regvalue);
-#endif // defined(USE_PHY_DP83848)
-
-#if defined(USE_PHY_LAN8742)
-    /* Read Configuration and Enable Interrupts */
-
-    /*
-    NOTE:
-    Its not necessary to enable interrupts in PHY_IMR register here,
-    if you don't need LINK_DOWN interrupt.
-    
-    PROBLEM:
-    LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-    but if you need to check if LINK is UP again (cable is reconnected),
-    LINK_DOWN interrupt is of course not generated so it's useles in this case. 
-    
-    SOLUTION:
-    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS  
-    */
-    
-    /*
-    HAL_ETH_ReadPHYRegister(&heth, PHY_IMR, &regvalue);
-    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);     
-    HAL_ETH_WritePHYRegister(&heth, PHY_IMR, regvalue);
-    */
-#endif // defined(USE_PHY_LAN8742)
-    
 #endif
 }
 
@@ -590,45 +460,16 @@ static void stm32f4_phy_task(void *arg)
     
     while (1) {
         uint32_t status;
-		#if defined(USE_PHY_DP83848)
         if (HAL_ETH_ReadPHYRegister(&heth, PHY_SR, &status) == HAL_OK) {
-        	// bit PHY_LINK_STATUS is ON now but during previous check it was OFF
             if ((status & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-            // bit PHY_LINK_STATUS is OFF now but during previous check it was ON
             } else if (!(status & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
             
             phy_status = status;
         }
-		#endif // defined(USE_PHY_DP83848)
-
-		#if defined(USE_PHY_LAN8742)
-        /*
-		PROBLEM:
-		LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-		but if you need to check if LINK is UP again (cable is reconnected),
-		LINK_DOWN interrupt is of course not generated so it's useles in this case.
-
-		SOLUTION:
-		LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
-		*/
-
-        if (HAL_ETH_ReadPHYRegister(&heth, PHY_BSR, &status) == HAL_OK) {
         
-        	// bit PHY_LINKED_STATUS is ON now but during previous check it was OFF
-        	if ((status & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS)) {
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        		// bit PHY_LINK_STATUS is OFF now but during previous check it was ON
-        	} else if (!(status & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS)) {
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-            }
-            
-            phy_status = status;
-        }
-		#endif // defined(USE_PHY_LAN8742)
-
         osDelay(PHY_TASK_WAIT);
     }
 }
