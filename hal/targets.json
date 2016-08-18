@@ -22,8 +22,13 @@
         "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "STDIO_MESSAGES"]
     },
     "BYZANCE_YODAG2_BOOTLOADER": {
-        "inherits": ["BYZANCE_YODAG2"],
+        "inherits": ["Target"],
+        "core": "Cortex-M4F",
         "progen": {"target": "Byzance-YodaG2-bootloader"},
+        "extra_labels": ["STM", "STM32F4", "STM32F417", "STM32F417VE"],
+        "supported_toolchains": ["GCC_ARM"],
+        "default_toolchain": "GCC_ARM",
+        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "STDIO_MESSAGES"]
     },
     "CM4_UARM": {
         "inherits": ["Target"],
