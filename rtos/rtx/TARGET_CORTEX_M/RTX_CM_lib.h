@@ -466,6 +466,8 @@ extern uint32_t __StackTop[];
 #elif defined(TARGET_STM32F407) || defined(TARGET_F407VG)
 #define INITIAL_SP            (0x20020000UL)
 
+#elif defined(TARGET_STM32F417) || defined(TARGET_F417VE)
+#define INITIAL_SP            (0x20020000UL)
 #elif defined(TARGET_STM32F401RE)
 #define INITIAL_SP            (0x20018000UL)
 
