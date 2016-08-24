@@ -59,10 +59,10 @@ RTOS_ABSTRACTION = join(RTOS, "rtos")
 RTOS_LIBRARIES = join(BUILD_DIR, "rtos")
 
 # TCP/IP
-NET = join(LIB_DIR, "net")
+NET = join(LIB_DIR, "net2")
 
 ETH_SOURCES = join(NET, "eth")
-LWIP_SOURCES = join(NET, "lwip")
+LWIP_SOURCES = join(NET, "lwip-interface")
 VODAFONE_SOURCES = join(NET, "VodafoneUSBModem")
 CELLULAR_SOURCES = join(NET, "cellular", "CellularModem")
 CELLULAR_USB_SOURCES = join(NET, "cellular", "CellularUSBModem")
