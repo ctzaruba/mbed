@@ -1,4 +1,4 @@
-
+#if defined(TARGET_STM32F4)
 #include "stm32f4xx_hal.h"
 #include "lwip/opt.h"
 
@@ -711,7 +711,7 @@ void eth_arch_disable_interrupts(void)
 {
     NVIC_DisableIRQ(ETH_IRQn);
 }
-
+#endif // #if defined(TARGET_STM32F4)
 /**
  * @}
  */

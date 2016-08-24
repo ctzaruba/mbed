@@ -61,7 +61,7 @@ void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
 {
     if (heth->Instance == ETH) {
     
-        __HAL_ETH_CLK_DISABLE();
+        _ETH_CLK_DISABLE();
         /**ETH GPIO Configuration
            PC1     ------> ETH_MDC
            PA1     ------> ETH_REF_CLK
