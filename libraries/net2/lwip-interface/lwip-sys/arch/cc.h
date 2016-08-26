@@ -106,7 +106,8 @@ typedef uintptr_t          mem_ptr_t;
 void assert_printf(char *msg, int line, char *file);
 
 /* Plaform specific diagnostic output */
-#define LWIP_PLATFORM_DIAG(vars) printf vars
+#include "mbed_logger.h"
+#define LWIP_PLATFORM_DIAG(vars) mbed_logger vars
 #define LWIP_PLATFORM_ASSERT(flag) { assert_printf((flag), __LINE__, __FILE__); }
 #else
 #define LWIP_PLATFORM_DIAG(msg) { ; }

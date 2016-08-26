@@ -71,6 +71,91 @@ static err_t _eth_arch_low_level_output(struct netif *netif, struct pbuf *p);
 static struct pbuf * _eth_arch_low_level_input(struct netif *netif);
 
 /**
+ * Override HAL Eth Init function
+ */
+void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
+{
+
+	GPIO_InitTypeDef GPIO_InitStructure;
+	if (heth->Instance == ETH) {
+
+		__ETH_CLK_ENABLE();
+
+		__GPIOA_CLK_ENABLE();
+		__GPIOB_CLK_ENABLE();
+		__GPIOC_CLK_ENABLE();
+
+		/**ETH GPIO Configuration
+		   PC1     ------> ETH_MDC
+		   PA1     ------> ETH_REF_CLK
+		   PA2     ------> ETH_MDIO
+		   PA7     ------> ETH_CRS_DV
+		   PC4     ------> ETH_RXD0
+		   PC5     ------> ETH_RXD1
+		   PB11     ------> ETH_TX_EN
+		   PB12     ------> ETH_TXD0
+		   PB13     ------> ETH_TXD1
+		 */
+        GPIO_InitStructure.Pin = GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5;
+        GPIO_InitStructure.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStructure.Pull = GPIO_NOPULL;
+        GPIO_InitStructure.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStructure.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOC, &GPIO_InitStructure);
+
+        GPIO_InitStructure.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7;
+        GPIO_InitStructure.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStructure.Pull = GPIO_NOPULL;
+        GPIO_InitStructure.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStructure.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOA, &GPIO_InitStructure);
+
+        GPIO_InitStructure.Pin = GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13;
+        GPIO_InitStructure.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStructure.Pull = GPIO_NOPULL;
+        GPIO_InitStructure.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStructure.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOB, &GPIO_InitStructure);
+
+        /* Peripheral interrupt init*/
+        /* Sets the priority grouping field */
+        HAL_NVIC_SetPriorityGrouping(NVIC_PRIORITYGROUP_4);
+        HAL_NVIC_SetPriority(ETH_IRQn, 0, 0);
+        HAL_NVIC_EnableIRQ(ETH_IRQn);
+    }
+}
+
+/**
+ * Override HAL Eth DeInit function
+ */
+void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
+{
+    if (heth->Instance == ETH) {
+    
+        _ETH_CLK_DISABLE();
+        /**ETH GPIO Configuration
+           PC1     ------> ETH_MDC
+           PA1     ------> ETH_REF_CLK
+           PA2     ------> ETH_MDIO
+           PA7     ------> ETH_CRS_DV
+           PC4     ------> ETH_RXD0
+           PC5     ------> ETH_RXD1
+           PB11     ------> ETH_TX_EN
+           PB12     ------> ETH_TXD0
+           PB13     ------> ETH_TXD1
+         */
+        HAL_GPIO_DeInit(GPIOC, GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5);
+
+        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7);
+
+        HAL_GPIO_DeInit(GPIOB, GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13);
+
+        /* Disable the Ethernet global Interrupt */
+        NVIC_DisableIRQ(ETH_IRQn);
+    }
+}
+
+/**
  * Ethernet Rx Transfer completed callback
  *
  * @param  heth: ETH handle
@@ -420,6 +505,12 @@ static void _eth_arch_rx_task(void *arg)
     }
 }
 
+/*
+TODO: potom asi zahodit následující řádek
+*/
+
+#include "mbed_logger.h"
+
 /**
  * This task checks phy link status and updates net status
  *
@@ -430,20 +521,54 @@ static void _eth_arch_phy_task(void *arg)
     struct netif   *netif = (struct netif*)arg;
     uint32_t phy_status = 0;
     
+    uint32_t reg;
+
+    /*
+     * check Basic Status Register
+     * and call netif_set_link_up/down function
+     * for the first time
+     */
+    if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
+    	/* bit PHY_LINKED_STATUS is ON */
+        if ((reg & PHY_LINKED_STATUS))
+        {
+        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+        }
+        /* bit PHY_LINKED_STATUS is OFF */
+        else
+        {
+        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
+        }
+	}
+    
+	/*
+     * If HAL_ETH_Init is called and link is not up
+     * function ends with with timeout and Autonegotiation is not enabled
+     *
+     * now it's time to enable auto negotiation
+     */
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
+    	/* Enable Autonegotiation function */
+    	if((reg&PHY_AUTONEGOTIATION)==0)
+    	{
+    		reg|=PHY_AUTONEGOTIATION;
+    		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, reg);
+    	}
+    }
+
     while (1) {
-        uint32_t status;
 
 		#if defined(USE_PHY_DP83848)
-        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &status) == HAL_OK) {
+        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg) == HAL_OK) {
         	// bit PHY_LINK_STATUS is ON now but during previous check it was OFF
-            if ((status & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
+            if ((reg & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
             // bit PHY_LINK_STATUS is OFF now but during previous check it was ON
-            } else if (!(status & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
+            } else if (!(reg & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
             
-            phy_status = status;
+            phy_status = reg;
         }
 		#endif // defined(USE_PHY_DP83848)
 
@@ -457,20 +582,24 @@ static void _eth_arch_phy_task(void *arg)
 		SOLUTION:
 		LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
 		*/
-
-        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &status) == HAL_OK) {
         
-        	// bit PHY_LINKED_STATUS is ON now but during previous check it was OFF
-        	if ((status & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS)) {
+       /* Read Basic Status Register  */
+       if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
+        	/* bit PHY_LINKED_STATUS is ON but during previous check it was OFF */
+        	if ((reg & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS))
+        	{
         		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        		// bit PHY_LINK_STATUS is OFF now but during previous check it was ON
-        	} else if (!(status & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS)) {
+        	}
+        	/* bit PHY_LINK_STATUS is OFF but during previous check it was ON */
+        	else if (!(reg & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS))
+        	{
         		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
             
-            phy_status = status;
+            phy_status = reg;
         }
-		#endif // defined(USE_PHY_LAN8742)
+		#endif /* defined(USE_PHY_LAN8742) */
+
         osDelay(PHY_TASK_WAIT);
     }
 }

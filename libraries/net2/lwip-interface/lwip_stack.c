@@ -30,6 +30,17 @@
 #include "lwip/tcp.h"
 #include "lwip/ip.h"
 
+/*
+ * TODO: neco s nasledujicima vecma udelat
+ * Logger je tu vlastni na debug
+ * stm32f4xx_hal.h je tu kvuli Byzance MAC adrese
+ */
+
+#include "mbed_logger.h"
+
+#if defined(TARGET_BYZANCE_YODAG2)
+  #include "stm32f4xx_hal.h"
+#endif  
 
 /* Static arena of sockets */
 static struct lwip_socket {
@@ -118,16 +129,38 @@ static void lwip_netif_status_irq(struct netif *lwip_netif)
 
 static void lwip_set_mac_address(void)
 {
-#if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
+
+#if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
+    char mac[6];
+    int startAddress = (0x1FFF7800) + (BYZANCE_OTP_MAC_ADDRESS_SECTOR*32);
+    int macOffset =  0;
+    while(macOffset < (32-6)) {
+        if ((*(volatile char *)(startAddress + macOffset)) != 0x00) {
+            break;
+        }
+        ++macOffset;
+    }
+    mac[0] = *(volatile char *)(startAddress + macOffset + 0);
+    mac[1] = *(volatile char *)(startAddress + macOffset + 1);
+    mac[2] = *(volatile char *)(startAddress + macOffset + 2);
+    mac[3] = *(volatile char *)(startAddress + macOffset + 3);
+    mac[4] = *(volatile char *)(startAddress + macOffset + 4);
+    mac[5] = *(volatile char *)(startAddress + macOffset + 5);
+    snprintf(lwip_mac_addr, 19, "%02x:%02x:%02x:%02x:%02x:%02x",
+            mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+#else
+  #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
     snprintf(lwip_mac_addr, 19, "%02x:%02x:%02x:%02x:%02x:%02x",
             MBED_MAC_ADDR_0, MBED_MAC_ADDR_1, MBED_MAC_ADDR_2,
             MBED_MAC_ADDR_3, MBED_MAC_ADDR_4, MBED_MAC_ADDR_5);
-#else
+  #else
     char mac[6];
     mbed_mac_address(mac);
     snprintf(lwip_mac_addr, 19, "%02x:%02x:%02x:%02x:%02x:%02x",
             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+  #endif
 #endif
+mbed_logger(lwip_mac_addr);
 }
 
 
