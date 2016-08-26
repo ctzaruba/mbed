@@ -523,6 +523,7 @@ static void _eth_arch_phy_task(void *arg)
     
     uint32_t reg;
 
+    #ifdef TOTO_SE_NEPOUZIJE
     /*
      * check Basic Status Register
      * and call netif_set_link_up/down function
@@ -540,6 +541,7 @@ static void _eth_arch_phy_task(void *arg)
         	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
         }
 	}
+  #endif
     
 	/*
      * If HAL_ETH_Init is called and link is not up
@@ -553,6 +555,7 @@ static void _eth_arch_phy_task(void *arg)
     	{
     		reg|=PHY_AUTONEGOTIATION;
     		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, reg);
+        osDelay(PHY_TASK_WAIT);
     	}
     }
 
