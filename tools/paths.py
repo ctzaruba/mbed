@@ -59,7 +59,7 @@ RTOS_ABSTRACTION = join(RTOS, "rtos")
 RTOS_LIBRARIES = join(BUILD_DIR, "rtos")
 
 # TCP/IP
-NET = join(LIB_DIR, "net2")
+NET = join(LIB_DIR, "net")
 
 ETH_SOURCES = join(NET, "eth")
 LWIP_SOURCES = join(NET, "lwip-interface")

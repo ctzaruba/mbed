@@ -121,8 +121,8 @@
   * @{
   */
 #define ETH_TIMEOUT_SWRESET                ((uint32_t)500U)  
-#define ETH_TIMEOUT_LINKED_STATE          ((uint32_t)5000U)  
-#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)5000U)  
+#define ETH_TIMEOUT_LINKED_STATE          ((uint32_t)1000U)  
+#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)1000U)  
 
 /**
   * @}

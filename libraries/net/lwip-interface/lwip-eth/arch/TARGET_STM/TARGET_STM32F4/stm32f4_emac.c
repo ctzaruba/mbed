@@ -29,14 +29,16 @@
 
 #if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
     #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
-#endif
-
-
+#endif 
 
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
 #define PHY_TASK_WAIT           (200)
 
+// this is defined in stm32f4xx_hal_eth.c too
+#ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
+#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)1000U)
+#endif
 
 ETH_HandleTypeDef EthHandle;
 
@@ -523,7 +525,8 @@ static void _eth_arch_phy_task(void *arg)
     
     uint32_t reg;
 
-    #ifdef TOTO_SE_NEPOUZIJE
+    uint32_t tickstart = 0U;
+
     /*
      * check Basic Status Register
      * and call netif_set_link_up/down function
@@ -541,21 +544,36 @@ static void _eth_arch_phy_task(void *arg)
         	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
         }
 	}
-  #endif
     
 	/*
      * If HAL_ETH_Init is called and link is not up
-     * function ends with with timeout and Autonegotiation is not enabled
+     * function ends with timeout and Autonegotiation is not enabled
      *
      * now it's time to enable auto negotiation
      */
 	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
-    	/* Enable Autonegotiation function */
+
+		/* Autonegotiation was not enabled in STM32F4xx_hal_eth init */
     	if((reg&PHY_AUTONEGOTIATION)==0)
     	{
-    		reg|=PHY_AUTONEGOTIATION;
-    		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, reg);
-        osDelay(PHY_TASK_WAIT);
+    		/* Enable Autonegotiation function */
+    		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
+
+			/*
+			 * Wait for autonegotiation is completed - or timeout
+			 */
+			tickstart = HAL_GetTick();
+			do
+			{
+				HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
+
+				/* Check for the Timeout */
+				if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED)
+				{
+					break;
+				}
+			} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
+
     	}
     }
 
