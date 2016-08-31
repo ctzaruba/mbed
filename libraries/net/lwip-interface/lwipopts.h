@@ -80,9 +80,9 @@
 #define LWIP_TCP_KEEPALIVE          1
 
 // Debug Options
-#define LWIP_DEBUG
+//#define LWIP_DEBUG
 #define UDP_LPC_EMAC                LWIP_DBG_OFF
-#define SYS_DEBUG                   LWIP_DBG_ON
+#define SYS_DEBUG                   LWIP_DBG_OFF
 #define PPP_DEBUG                   LWIP_DBG_OFF
 #define IP_DEBUG                    LWIP_DBG_OFF
 #define MEM_DEBUG                   LWIP_DBG_OFF
@@ -102,7 +102,7 @@
 #define TCP_RST_DEBUG               LWIP_DBG_OFF
 #define TCP_QLEN_DEBUG              LWIP_DBG_OFF
 #define ETHARP_DEBUG                LWIP_DBG_OFF
-#define NETIF_DEBUG                 LWIP_DBG_ON
+#define NETIF_DEBUG                 LWIP_DBG_OFF
 #define DHCP_DEBUG                  LWIP_DBG_OFF
 
 #ifdef LWIP_DEBUG
