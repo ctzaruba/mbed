@@ -511,7 +511,7 @@ static void _eth_arch_rx_task(void *arg)
 TODO: potom asi zahodit následující řádek
 */
 
-#include "mbed_logger.h"
+//#include "mbed_logger.h"
 
 /**
  * This task checks phy link status and updates net status

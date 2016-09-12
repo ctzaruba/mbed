@@ -36,8 +36,6 @@
  * stm32f4xx_hal.h je tu kvuli Byzance MAC adrese
  */
 
-#include "mbed_logger.h"
-
 #if defined(TARGET_BYZANCE_YODAG2)
   #include "stm32f4xx_hal.h"
 #endif  
@@ -160,7 +158,6 @@ static void lwip_set_mac_address(void)
             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   #endif
 #endif
-mbed_logger(lwip_mac_addr);
 }
 
 
