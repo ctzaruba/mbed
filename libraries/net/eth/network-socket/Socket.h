@@ -19,8 +19,9 @@
 
 #include "network-socket/SocketAddress.h"
 #include "network-socket/NetworkStack.h"
-#include "Callback.h"
 #include "Mutex.h"
+#include "Callback.h"
+#include "toolchain.h"
 
 
 /** Abstract socket class
