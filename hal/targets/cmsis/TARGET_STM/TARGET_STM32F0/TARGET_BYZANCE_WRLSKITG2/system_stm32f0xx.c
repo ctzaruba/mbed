@@ -228,7 +228,7 @@ void SystemInit(void)
 
   // REMAP VECTOR TABLE:
   #define NVIC_RAM_VECTOR_ADDRESS   (0x20000000)  // Vectors positioned at start of RAM
-  #define NVIC_FLASH_VECTOR_ADDRESS (0x08010000)  // Initial vector position in flash
+  #define NVIC_FLASH_VECTOR_ADDRESS (0x08004000)  // Initial vector position in flash
   #define NVIC_NUM_VECTORS      45
   int i;
   uint32_t *old_vectors = (uint32_t *)NVIC_FLASH_VECTOR_ADDRESS;

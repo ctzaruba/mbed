@@ -44,7 +44,7 @@
 #endif
 
 /* APPLICATION_ADDRESS (after bootloader) */
-#define APPLICATION_ADDRESS 0x08010000
+#define APPLICATION_ADDRESS 0x08004000
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
