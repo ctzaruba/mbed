@@ -1,7 +1,7 @@
 /* Linker script to configure memory regions. */
 MEMORY
 { 
-  FLASH (rx)      : ORIGIN = 0x08000000, LENGTH = 256k
+  FLASH (rx)      : ORIGIN = 0x08000000, LENGTH = 64k
   RAM (xrw)       : ORIGIN = 0x200000C0, LENGTH = 32k - 0x0C0
 }
 

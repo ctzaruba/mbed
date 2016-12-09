@@ -24,7 +24,6 @@
 #include "Semaphore.h"
 
 
-
 /** TCP socket server
   */
 class TCPServer : public Socket {

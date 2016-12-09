@@ -217,7 +217,7 @@ static int lwip_err_remap(err_t err) {
 
 
 /* LWIP network stack implementation */
-static nsapi_addr_t lwip_getaddr(nsapi_stack_t *stack)
+static nsapi_addr_t lwip_get_addr(nsapi_stack_t *stack)
 {
     if (!lwip_get_ip_address()) {
         return (nsapi_addr_t){0};
@@ -227,17 +227,6 @@ static nsapi_addr_t lwip_getaddr(nsapi_stack_t *stack)
     addr.version = NSAPI_IPv4;
     inet_aton(lwip_get_ip_address(), (ip_addr_t *)addr.bytes);
     return addr;
-}
-
-static int lwip_gethostbyname(nsapi_stack_t *stack, nsapi_addr_t *addr, const char *host)
-{
-    err_t err = netconn_gethostbyname(host, (ip_addr_t *)addr->bytes);
-    if (err != ERR_OK) {
-        return NSAPI_ERROR_DNS_FAILURE;
-    }
-
-    addr->version = NSAPI_IPv4;
-    return 0;
 }
 
 static int lwip_socket_open(nsapi_stack_t *stack, nsapi_socket_t *handle, nsapi_protocol_t proto)
@@ -278,11 +267,6 @@ static int lwip_socket_bind(nsapi_stack_t *stack, nsapi_socket_t handle, nsapi_a
         return NSAPI_ERROR_PARAMETER;
     }
 
-    if ((s->conn->type == NETCONN_TCP && s->conn->pcb.tcp->local_port != 0) ||
-        (s->conn->type == NETCONN_UDP && s->conn->pcb.udp->local_port != 0)) {
-        return NSAPI_ERROR_PARAMETER;
-    }
-
     err_t err = netconn_bind(s->conn, (ip_addr_t *)addr.bytes, port);
     return lwip_err_remap(err);
 }
@@ -313,9 +297,6 @@ static int lwip_socket_accept(nsapi_stack_t *stack, nsapi_socket_t server, nsapi
 {
     struct lwip_socket *s = (struct lwip_socket *)server;
     struct lwip_socket *ns = lwip_arena_alloc();
-    if (!ns) {
-        return NSAPI_ERROR_NO_SOCKET;
-    }
 
     err_t err = netconn_accept(s->conn, &ns->conn);
     if (err != ERR_OK) {
@@ -323,7 +304,6 @@ static int lwip_socket_accept(nsapi_stack_t *stack, nsapi_socket_t server, nsapi
         return lwip_err_remap(err);
     }
 
-    netconn_set_recvtimeout(ns->conn, 1);
     *(struct lwip_socket **)handle = ns;
 
     (void) netconn_peer(ns->conn, (ip_addr_t *)addr->bytes, port);
@@ -468,8 +448,7 @@ static void lwip_socket_attach(nsapi_stack_t *stack, nsapi_socket_t handle, void
 
 /* LWIP network stack */
 const nsapi_stack_api_t lwip_stack_api = {
-    .get_ip_address     = lwip_getaddr,
-    .gethostbyname      = lwip_gethostbyname,
+    .get_ip_address     = lwip_get_addr,
     .socket_open        = lwip_socket_open,
     .socket_close       = lwip_socket_close,
     .socket_bind        = lwip_socket_bind,

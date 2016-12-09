@@ -203,9 +203,7 @@ public:
         EpIrq,
         AlIrq,
         BeIrq,
-        IdIrq,
-
-        IrqCnt
+        IdIrq
     };
 
     /** Attach a function to call whenever a CAN frame received interrupt is
@@ -248,7 +246,7 @@ protected:
     virtual void lock();
     virtual void unlock();
     can_t               _can;
-    Callback<void()>    _irq[IrqCnt];
+    Callback<void()>    _irq[9];
     PlatformMutex       _mutex;
 };
 

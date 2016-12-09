@@ -15,7 +15,7 @@
  */
 
 #include "NetworkStack.h"
-#include "nsapi_dns.h"
+#include "DnsQuery.h"
 #include "mbed.h"
 #include "stddef.h"
 #include <new>
@@ -24,7 +24,14 @@
 // Default NetworkStack operations
 int NetworkStack::gethostbyname(SocketAddress *address, const char *name)
 {
-    return nsapi_dns_query(this, address, name);
+    char buffer[NSAPI_IP_SIZE];
+    int err = dnsQuery(this, name, buffer);
+    if (err) {
+        return err;
+    }
+
+    address->set_ip_address(buffer);
+    return 0;
 }
 
 int NetworkStack::setstackopt(int level, int optname, const void *optval, unsigned optlen)

@@ -24,7 +24,6 @@
 #include "USBHost.h"
 #include "Stream.h"
 #include "MtxCircBuffer.h"
-#include "Callback.h"
 
 /**
  * A class to communicate a USB virtual serial port
@@ -138,8 +137,8 @@ private:
 
     void rxHandler();
     void txHandler();
-    Callback<void()> rx;
-    Callback<void()> tx;
+    FunctionPointer rx;
+    FunctionPointer tx;
 
     uint8_t serial_intf;
 };
