@@ -1,0 +1,50 @@
+Kompilujeme tyto targety:
+
+/*
+   -r rtos
+   -e ethernet
+   -U USB host
+   -u USB device
+   -d DSP
+   -F FAT
+   -b ublox
+   -c clean
+*/
+
+BYZANCE_YODAG2:
+./build.py -m BYZANCE_YODAG2 -t GCC_ARM -r -e -u -U -d -F -c
+
+BYZANCE_YODAG2_BOOTLOADER:
+./build.py -m BYZANCE_YODAG2_BOOTLOADER -t GCC_ARM -r -e -u -U -d -F -c
+
+BYZANCE_WRLSKITG2:
+./build.py -m BYZANCE_WRLSKITG2 -t GCC_ARM -r -c
+
+BYZANCE_WRLSKITG2_BOOTLOADER:
+./build.py -m BYZANCE_WRLSKITG2_BOOTLOADER -t GCC_ARM -r -c
+
+BYZANCE_BUSKITG2:
+./build.py -m BYZANCE_BUSKITG2 -t GCC_ARM -r -c
+
+BYZANCE_BUSKITG2_BOOTLOADER:
+./build.py -m BYZANCE_BUSKITG2_BOOTLOADER -t GCC_ARM -r -c
+
+Others:
+
+DISCO_F407VG:
+./build.py -m DISCO_F407VG -t GCC_ARM -r -e -u -U -d -F -c
+
+NUCLEO_L053R8:
+./build.py -m NUCLEO_L053R8 -t GCC_ARM -r -U -d -F -c
+
+NUCLEO_F411RE:
+./build.py -m NUCLEO_F411RE -t GCC_ARM -r -U -u -d -F -c
+
+NUCLEO_F429ZI:
+./build.py -m NUCLEO_F429ZI -t GCC_ARM -r -e -u -U -d -F -c
+
+// pro nový MBED a WINDOWS
+$ ./build.py -m NUCLEO_F429ZI -t GCC_ARM -r -e -u -U -F -c -D LWIP_TIMEVAL_PRIVATE=0
+
+Vyčištění temp souborů:
+find ../.build -name ".temp" -depth -exec rm -rf {} \;
