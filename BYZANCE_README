@@ -47,4 +47,4 @@ NUCLEO_F429ZI:
 $ ./build.py -m NUCLEO_F429ZI -t GCC_ARM -r -e -u -U -F -c -D LWIP_TIMEVAL_PRIVATE=0
 
 Vyčištění temp souborů:
-find ../.build -name ".temp" -depth -exec rm -rf {} \;
+find ../BUILD -name ".temp" -depth -exec rm -rf {} \;
