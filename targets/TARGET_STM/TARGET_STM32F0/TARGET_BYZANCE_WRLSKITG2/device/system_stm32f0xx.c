@@ -226,6 +226,7 @@ void SystemInit(void)
  #warning "No target selected"
 #endif
 
+/*
   // REMAP VECTOR TABLE:
   #define NVIC_RAM_VECTOR_ADDRESS   (0x20000000)  // Vectors positioned at start of RAM
   #define NVIC_FLASH_VECTOR_ADDRESS (0x08004000)  // Initial vector position in flash
@@ -236,6 +237,7 @@ void SystemInit(void)
       *((uint32_t *)(NVIC_RAM_VECTOR_ADDRESS + (i*4))) = old_vectors[i];
   }
   SYSCFG->CFGR1 |= SYSCFG_CFGR1_MEM_MODE; // Embedded SRAM mapped at 0x00000000
+  */
 
   /* Reset HSI14 bit */
   RCC->CR2 &= (uint32_t)0xFFFFFFFEU;
