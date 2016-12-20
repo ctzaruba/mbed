@@ -208,7 +208,7 @@
 #define PHY_ADDRESS            0x00U
 
 /* PHY Reset delay these values are based on a 1 ms Systick interrupt*/ 
-#define PHY_RESET_DELAY                 ((uint32_t)0x00000FFFU)
+#define PHY_RESET_DELAY                 ((uint32_t)0x000000FFU)
 /* PHY Configuration delay */
 #define PHY_CONFIG_DELAY                ((uint32_t)0x00000FFFU)
 
@@ -286,7 +286,7 @@
   
   // SR bits
   #define PHY_DUPLEX_STATUS               ((uint16_t)1<<4)  // PHY Duplex mask
-  #define PHY_SPEED_STATUS                ((uint16_t)1<<2)  // PHY Speed mask 
+  #define PHY_SPEED_STATUS                ((uint16_t)1<<2)  // PHY Speed mask        
   
 /* ################## SPI peripheral configuration ########################## */
 
@@ -295,7 +295,7 @@
 * Deactivated: CRC code cleaned from driver
 */
 
-#define USE_SPI_CRC                     1U           
+#define USE_SPI_CRC                     1U   
 
 /* Includes ------------------------------------------------------------------*/
 /**

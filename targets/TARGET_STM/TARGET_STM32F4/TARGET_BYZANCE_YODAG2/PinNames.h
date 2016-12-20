@@ -236,8 +236,8 @@ typedef enum {
     SERIAL_RX   = PB_7,
     RPI_TX      = SERIAL_TX,
     RPI_RX      = SERIAL_RX,
-    //USBTX       = PA_2, /* USART2 */
-    //USBRX       = PA_3,
+    USBTX       = SERIAL_TX,
+    USBRX       = SERIAL_RX,
     I2C_SCL     = PB_8, /* I2C1 */
     I2C_SDA     = PB_9,
     //SPI_MOSI    = PA_7,

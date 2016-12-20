@@ -11,6 +11,13 @@ Kompilujeme tyto targety:
    -c clean
 */
 
+
+NOVÉ BUILD SKRIPTY
+mbed/tools/build.py -m BYZANCE_YODAG2 -t GCC_ARM --source mbed --build mbed-os_YODAG2 --no-archive
+mbed/tools/build.py -m BYZANCE_YODAG2_BOOTLOADER -t GCC_ARM --source mbed --build mbed-os_YODAG2_BOOTLOADER --no-archive
+mbed/tools/build.py -m BYZANCE_WRLSKITG2 -t GCC_ARM --source mbed --build mbed-os_WRLSKITG2 --no-archive
+mbed/tools/build.py -m BYZANCE_BUSKITG2 -t GCC_ARM --source mbed --build mbed-os_BUSKITG2 --no-archive
+
 BYZANCE_YODAG2:
 ./build.py -m BYZANCE_YODAG2 -t GCC_ARM -r -e -u -U -d -F -c
 
