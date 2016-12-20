@@ -153,6 +153,10 @@ typedef enum {
 
     I2C_SCL     = PB_10, /* I2C1 */
     I2C_SDA     = PB_11,
+    
+    /* Compatibility */
+    USBTX       = SERIAL_TX,
+    USBRX       = SERIAL_RX,
 
     X00         = PA_11,
     X01         = PA_12,
