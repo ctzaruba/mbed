@@ -26,6 +26,7 @@
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
         "features": ["LWIP"],
+        "exclude_paths": ["features/frameworks"],
         "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
     "BYZANCE_YODAG2_BOOTLOADER": {
@@ -44,7 +45,8 @@
         "default_toolchain": "GCC_ARM",
         "extra_labels": ["STM", "STM32F0", "STM32F030", "STM32F030CC"],
         "progen": {"target": "Byzance-BuskitG2"},
-        "supported_toolchains": ["GCC_ARM"],     
+        "supported_toolchains": ["GCC_ARM"],    
+        "exclude_paths": ["features/netsocket", "features/frameworks"],
         "device_has": ["ANALOGIN", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
     "BYZANCE_WRLSKITG2": {
@@ -54,6 +56,7 @@
         "extra_labels": ["STM", "STM32F0", "STM32F030", "STM32F030CC"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
+        "exclude_paths": ["features/netsocket", "features/frameworks"],
         "device_has": ["ANALOGIN", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
     "CM4_UARM": {

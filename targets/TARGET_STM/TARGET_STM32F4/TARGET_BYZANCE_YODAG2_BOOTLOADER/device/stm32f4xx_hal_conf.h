@@ -45,9 +45,6 @@
  extern "C" {
 #endif
 
-/* APPLICATION_ADDRESS (after bootloader) */
-#define APPLICATION_ADDRESS 0x08000000
-
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
 
