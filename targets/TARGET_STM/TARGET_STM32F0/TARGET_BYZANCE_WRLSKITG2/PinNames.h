@@ -136,6 +136,9 @@ typedef enum {
     PF_5  = 0x55,
     PF_6  = 0x56,
     PF_7  = 0x57,
+    
+        // Not connected
+    NC = (int)0xFFFFFFFF, 
 
     // Generic signals namings
     LED_GREEN   = PA_15,
@@ -157,7 +160,20 @@ typedef enum {
     /* Compatibility */
     USBTX       = SERIAL_TX,
     USBRX       = SERIAL_RX,
+    
+    /* NRF 905 */
+    WRLS_MOSI   = PB_15,
+    WRLS_MISO   = PB_14,
+    WRLS_SCK    = PB_13,
+    WRLS_CSN    = PB_12,
 
+    WRLS_CE     = PA_3,
+    WRLS_PWR    = PB_7,
+    WRLS_TXEN   = PA_2, 
+    WRLS_DR     = PC_13,
+    WRLS_AM     = NC,
+    WRLS_CD     = NC,
+        
     X00         = PA_11,
     X01         = PA_12,
     X02         = PB_9,
@@ -173,10 +189,8 @@ typedef enum {
     X12         = PA_6,
     X13         = PB_11,
     X14         = PA_7,
-    X15         = PB_10,
-
-    // Not connected
-    NC = (int)0xFFFFFFFF
+    X15         = PB_10
+    
 } PinName;
 
 typedef enum {
