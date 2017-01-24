@@ -120,23 +120,8 @@ static void _eth_arch_low_level_init(struct netif *netif)
     EthHandle.Init.Speed = ETH_SPEED_100M;
     EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     EthHandle.Init.PhyAddress = ETH_ARCH_PHY_ADDRESS;
-#if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
-    char mac[6];
-    int startAddress = (0x1FFF7800) + (BYZANCE_OTP_MAC_ADDRESS_SECTOR*32);
-    int macOffset =  0;
-    while(macOffset < (32-6)) {
-        if ((*(volatile char *)(startAddress + macOffset)) != 0x00) {
-            break;
-        }
-        ++macOffset;
-    }
-    MACAddr[0] = *(volatile char *)(startAddress + macOffset + 0);
-    MACAddr[1] = *(volatile char *)(startAddress + macOffset + 1);
-    MACAddr[2] = *(volatile char *)(startAddress + macOffset + 2);
-    MACAddr[3] = *(volatile char *)(startAddress + macOffset + 3);
-    MACAddr[4] = *(volatile char *)(startAddress + macOffset + 4);
-    MACAddr[5] = *(volatile char *)(startAddress + macOffset + 5);
-#else
+
+
 #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
     MACAddr[0] = MBED_MAC_ADDR_0;
     MACAddr[1] = MBED_MAC_ADDR_1;
@@ -146,7 +131,6 @@ static void _eth_arch_low_level_init(struct netif *netif)
     MACAddr[5] = MBED_MAC_ADDR_5;
 #else
     mbed_mac_address((char *)MACAddr);
-       #endif
 #endif
 
     EthHandle.Init.MACAddr = &MACAddr[0];

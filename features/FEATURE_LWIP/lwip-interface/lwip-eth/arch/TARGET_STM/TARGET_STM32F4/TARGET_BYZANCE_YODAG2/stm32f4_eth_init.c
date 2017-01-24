@@ -47,6 +47,26 @@ void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
     }
 }
 
+uint8_t mbed_otp_mac_address(char *mac){
+
+  int startAddress = (0x1FFF7800) + (BYZANCE_OTP_MAC_ADDRESS_SECTOR*32);
+  int macOffset =  0;
+  while(macOffset < (32-6)) {
+        if ((*(volatile char *)(startAddress + macOffset)) != 0x00) {
+            break;
+        }
+        ++macOffset;
+    }
+    mac[0] = *(volatile char *)(startAddress + macOffset + 0);
+    mac[1] = *(volatile char *)(startAddress + macOffset + 1);
+    mac[2] = *(volatile char *)(startAddress + macOffset + 2);
+    mac[3] = *(volatile char *)(startAddress + macOffset + 3);
+    mac[4] = *(volatile char *)(startAddress + macOffset + 4);
+    mac[5] = *(volatile char *)(startAddress + macOffset + 5);
+
+  return 1;
+} 
+
 /**
  * Override HAL Eth DeInit function
  */
