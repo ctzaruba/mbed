@@ -171,7 +171,7 @@ typedef enum {
     WRLS_PWR    = PB_7,
     WRLS_TXEN   = PA_2, 
     WRLS_DR     = PC_13,
-    WRLS_AM     = NC,
+    WRLS_AM     = PA_1,
     WRLS_CD     = NC,
         
     X00         = PA_11,
