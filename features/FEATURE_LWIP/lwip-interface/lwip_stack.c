@@ -452,7 +452,7 @@ nsapi_error_t mbed_lwip_bringup(bool dhcp, const char *ip, const char *netmask, 
     u32_t ret;
 
     if (!netif_is_link_up(&lwip_netif)) {
-        ret = sys_arch_sem_wait(&lwip_netif_linked, 15000);
+        ret = sys_arch_sem_wait(&lwip_netif_linked, 5000);
 
         if (ret == SYS_ARCH_TIMEOUT) {
             return NSAPI_ERROR_NO_CONNECTION;
