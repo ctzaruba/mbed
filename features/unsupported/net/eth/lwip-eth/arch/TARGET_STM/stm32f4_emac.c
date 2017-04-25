@@ -1,3 +1,4 @@
+
 #include "stm32f4xx_hal.h"
 #include "lwip/opt.h"
 
@@ -8,44 +9,21 @@
 #include "cmsis_os.h"
 #include "mbed_interface.h"
 
-#define USE_PHY_LAN8742 1
-//#define USE_PHY_DP8384 1
-/**
- * LAN8742 implementation by David Hradek (david@hradyho.net)
- * Changes inspired by CycloneTCP LAN8742 drivers.
+/** @defgroup lwipstm32f4xx_emac_DRIVER	stm32f4 EMAC driver for LWIP
+ * @ingroup lwip_emac
+ *
+ * @{
  */
-
-#if !defined(USE_PHY_DP83848) && !defined(USE_PHY_LAN8742)
-    #define USE_PHY_DP83848 (1)
-#endif
-
-#if defined(USE_PHY_LAN8742)
-    #define ETH_ARCH_PHY_ADDRESS    (0x00)
-#elif defined(USE_PHY_DP8384)
-    #define ETH_ARCH_PHY_ADDRESS    (0x01)
-#else
-    #define ETH_ARCH_PHY_ADDRESS    (0x00)
-#endif
-
-#if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
-    #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
-#endif 
 
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
 #define PHY_TASK_WAIT           (200)
 
-// this is defined in stm32f4xx_hal_eth.c too
-#ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
-#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)1000U)
-#endif
-
-ETH_HandleTypeDef EthHandle;
 
 #if defined (__ICCARM__)   /*!< IAR Compiler */
   #pragma data_alignment=4
 #endif
-__ALIGN_BEGIN ETH_DMADescTypeDef DMARxDscrTab[ETH_RXBUFNB] __ALIGN_END; /* Ethernet Rx DMA Descriptor */
+__ALIGN_BEGIN ETH_DMADescTypeDef DMARxDscrTab[ETH_RXBUFNB] __ALIGN_END; /* Ethernet Rx MA Descriptor */
 
 #if defined (__ICCARM__)   /*!< IAR Compiler */
   #pragma data_alignment=4
@@ -53,7 +31,7 @@ __ALIGN_BEGIN ETH_DMADescTypeDef DMARxDscrTab[ETH_RXBUFNB] __ALIGN_END; /* Ether
 __ALIGN_BEGIN ETH_DMADescTypeDef DMATxDscrTab[ETH_TXBUFNB] __ALIGN_END; /* Ethernet Tx DMA Descriptor */
 
 #if defined (__ICCARM__)   /*!< IAR Compiler */
-  #pragma data_alignment=4 
+  #pragma data_alignment=4
 #endif
 __ALIGN_BEGIN uint8_t Rx_Buff[ETH_RXBUFNB][ETH_RX_BUF_SIZE] __ALIGN_END; /* Ethernet Receive Buffer */
 
@@ -62,62 +40,63 @@ __ALIGN_BEGIN uint8_t Rx_Buff[ETH_RXBUFNB][ETH_RX_BUF_SIZE] __ALIGN_END; /* Ethe
 #endif
 __ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END; /* Ethernet Transmit Buffer */
 
+
+ETH_HandleTypeDef heth;
+
 static sys_sem_t rx_ready_sem;    /* receive ready semaphore */
 static sys_mutex_t tx_lock_mutex;
 
 /* function */
-static void _eth_arch_rx_task(void *arg);
-static void _eth_arch_phy_task(void *arg);
-static err_t _eth_arch_netif_output(struct netif *netif, struct pbuf *q, ip_addr_t *ipaddr);
-static err_t _eth_arch_low_level_output(struct netif *netif, struct pbuf *p);
-static struct pbuf * _eth_arch_low_level_input(struct netif *netif);
+static void stm32f4_rx_task(void *arg);
+static void stm32f4_phy_task(void *arg);
+static err_t stm32f4_etharp_output(struct netif *netif, struct pbuf *q, ip_addr_t *ipaddr);
+static err_t stm32f4_low_level_output(struct netif *netif, struct pbuf *p);
 
 /**
  * Override HAL Eth Init function
  */
 void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
 {
+    GPIO_InitTypeDef GPIO_InitStruct;
+    if (heth->Instance == ETH) {
+        /* Peripheral clock enable */
+        __ETH_CLK_ENABLE();
 
-	GPIO_InitTypeDef GPIO_InitStructure;
-	if (heth->Instance == ETH) {
+        __GPIOA_CLK_ENABLE();
+        __GPIOB_CLK_ENABLE();
+        __GPIOC_CLK_ENABLE();
 
-		__ETH_CLK_ENABLE();
+        /**ETH GPIO Configuration
+           PC1     ------> ETH_MDC
+           PA1     ------> ETH_REF_CLK
+           PA2     ------> ETH_MDIO
+           PA7     ------> ETH_CRS_DV
+           PC4     ------> ETH_RXD0
+           PC5     ------> ETH_RXD1
+           PB11     ------> ETH_TX_EN
+           PB12     ------> ETH_TXD0
+           PB13     ------> ETH_TXD1
+         */
+        GPIO_InitStruct.Pin = GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5;
+        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-		__GPIOA_CLK_ENABLE();
-		__GPIOB_CLK_ENABLE();
-		__GPIOC_CLK_ENABLE();
+        GPIO_InitStruct.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7;
+        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-		/**ETH GPIO Configuration
-		   PC1     ------> ETH_MDC
-		   PA1     ------> ETH_REF_CLK
-		   PA2     ------> ETH_MDIO
-		   PA7     ------> ETH_CRS_DV
-		   PC4     ------> ETH_RXD0
-		   PC5     ------> ETH_RXD1
-		   PB11     ------> ETH_TX_EN
-		   PB12     ------> ETH_TXD0
-		   PB13     ------> ETH_TXD1
-		 */
-        GPIO_InitStructure.Pin = GPIO_PIN_1 | GPIO_PIN_4 | GPIO_PIN_5;
-        GPIO_InitStructure.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStructure.Pull = GPIO_NOPULL;
-        GPIO_InitStructure.Speed = GPIO_SPEED_HIGH;
-        GPIO_InitStructure.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOC, &GPIO_InitStructure);
-
-        GPIO_InitStructure.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_7;
-        GPIO_InitStructure.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStructure.Pull = GPIO_NOPULL;
-        GPIO_InitStructure.Speed = GPIO_SPEED_HIGH;
-        GPIO_InitStructure.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStructure);
-
-        GPIO_InitStructure.Pin = GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13;
-        GPIO_InitStructure.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStructure.Pull = GPIO_NOPULL;
-        GPIO_InitStructure.Speed = GPIO_SPEED_HIGH;
-        GPIO_InitStructure.Alternate = GPIO_AF11_ETH;
-        HAL_GPIO_Init(GPIOB, &GPIO_InitStructure);
+        GPIO_InitStruct.Pin = GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13;
+        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Speed = GPIO_SPEED_HIGH;
+        GPIO_InitStruct.Alternate = GPIO_AF11_ETH;
+        HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
         /* Peripheral interrupt init*/
         /* Sets the priority grouping field */
@@ -133,8 +112,9 @@ void HAL_ETH_MspInit(ETH_HandleTypeDef* heth)
 void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
 {
     if (heth->Instance == ETH) {
-    
-        _ETH_CLK_DISABLE();
+        /* Peripheral clock disable */
+        __ETH_CLK_DISABLE();
+
         /**ETH GPIO Configuration
            PC1     ------> ETH_MDC
            PA1     ------> ETH_REF_CLK
@@ -152,8 +132,8 @@ void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
 
         HAL_GPIO_DeInit(GPIOB, GPIO_PIN_11 | GPIO_PIN_12 | GPIO_PIN_13);
 
-        /* Disable the Ethernet global Interrupt */
-        NVIC_DisableIRQ(ETH_IRQn);
+        /* Peripheral interrupt Deinit*/
+        HAL_NVIC_DisableIRQ(ETH_IRQn);
     }
 }
 
@@ -165,6 +145,7 @@ void HAL_ETH_MspDeInit(ETH_HandleTypeDef* heth)
  */
 void HAL_ETH_RxCpltCallback(ETH_HandleTypeDef *heth)
 {
+
     sys_sem_signal(&rx_ready_sem);
 }
 
@@ -177,7 +158,7 @@ void HAL_ETH_RxCpltCallback(ETH_HandleTypeDef *heth)
  */
 void ETH_IRQHandler(void)
 {
-    HAL_ETH_IRQHandler(&EthHandle);
+    HAL_ETH_IRQHandler(&heth);
 }
 
 
@@ -189,35 +170,18 @@ void ETH_IRQHandler(void)
  * @param netif the already initialized lwip network interface structure
  *        for this ethernetif
  */
-static void _eth_arch_low_level_init(struct netif *netif)
+static void stm32f4_low_level_init(struct netif *netif)
 {
     uint32_t regvalue = 0;
     HAL_StatusTypeDef hal_eth_init_status;
 
     /* Init ETH */
     uint8_t MACAddr[6];
-    EthHandle.Instance = ETH;
-    EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
-    EthHandle.Init.Speed = ETH_SPEED_100M;
-    EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
-    EthHandle.Init.PhyAddress = ETH_ARCH_PHY_ADDRESS;
-#if defined(USE_BYZANCE_OTP_MAC_ADDRESS)
-    char mac[6];
-    int startAddress = (0x1FFF7800) + (BYZANCE_OTP_MAC_ADDRESS_SECTOR*32);
-    int macOffset =  0;
-    while(macOffset < (32-6)) {
-        if ((*(volatile char *)(startAddress + macOffset)) != 0x00) {
-            break;
-        }
-        ++macOffset;
-    }
-    MACAddr[0] = *(volatile char *)(startAddress + macOffset + 0);
-    MACAddr[1] = *(volatile char *)(startAddress + macOffset + 1);
-    MACAddr[2] = *(volatile char *)(startAddress + macOffset + 2);
-    MACAddr[3] = *(volatile char *)(startAddress + macOffset + 3);
-    MACAddr[4] = *(volatile char *)(startAddress + macOffset + 4);
-    MACAddr[5] = *(volatile char *)(startAddress + macOffset + 5);
-#else
+    heth.Instance = ETH;
+    heth.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
+    heth.Init.Speed = ETH_SPEED_10M;
+    heth.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
+    heth.Init.PhyAddress = 1;
 #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
     MACAddr[0] = MBED_MAC_ADDR_0;
     MACAddr[1] = MBED_MAC_ADDR_1;
@@ -226,33 +190,36 @@ static void _eth_arch_low_level_init(struct netif *netif)
     MACAddr[4] = MBED_MAC_ADDR_4;
     MACAddr[5] = MBED_MAC_ADDR_5;
 #else
-    mbed_mac_address((char *)MACAddr);
-       #endif
+	mbed_mac_address((char *)MACAddr);
 #endif
+    heth.Init.MACAddr = &MACAddr[0];
+    heth.Init.RxMode = ETH_RXINTERRUPT_MODE;
+    heth.Init.ChecksumMode = ETH_CHECKSUM_BY_HARDWARE;
+    heth.Init.MediaInterface = ETH_MEDIA_INTERFACE_RMII;
+    hal_eth_init_status = HAL_ETH_Init(&heth);
 
-    EthHandle.Init.MACAddr = &MACAddr[0];
-    EthHandle.Init.RxMode = ETH_RXINTERRUPT_MODE;
-    EthHandle.Init.ChecksumMode = ETH_CHECKSUM_BY_HARDWARE;
-    EthHandle.Init.MediaInterface = ETH_MEDIA_INTERFACE_RMII;
-    hal_eth_init_status = HAL_ETH_Init(&EthHandle);
+    if (hal_eth_init_status == HAL_OK) {
+       /* Set netif link flag */
+       netif->flags |= NETIF_FLAG_LINK_UP;
+   }
 
     /* Initialize Tx Descriptors list: Chain Mode */
-    HAL_ETH_DMATxDescListInit(&EthHandle, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
+    HAL_ETH_DMATxDescListInit(&heth, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
 
     /* Initialize Rx Descriptors list: Chain Mode  */
-    HAL_ETH_DMARxDescListInit(&EthHandle, DMARxDscrTab, &Rx_Buff[0][0], ETH_RXBUFNB);
+    HAL_ETH_DMARxDescListInit(&heth, DMARxDscrTab, &Rx_Buff[0][0], ETH_RXBUFNB);
 
  #if LWIP_ARP || LWIP_ETHERNET
     /* set MAC hardware address length */
     netif->hwaddr_len = ETHARP_HWADDR_LEN;
 
     /* set MAC hardware address */
-    netif->hwaddr[0] = EthHandle.Init.MACAddr[0];
-    netif->hwaddr[1] = EthHandle.Init.MACAddr[1];
-    netif->hwaddr[2] = EthHandle.Init.MACAddr[2];
-    netif->hwaddr[3] = EthHandle.Init.MACAddr[3];
-    netif->hwaddr[4] = EthHandle.Init.MACAddr[4];
-    netif->hwaddr[5] = EthHandle.Init.MACAddr[5];
+    netif->hwaddr[0] = heth.Init.MACAddr[0];
+    netif->hwaddr[1] = heth.Init.MACAddr[1];
+    netif->hwaddr[2] = heth.Init.MACAddr[2];
+    netif->hwaddr[3] = heth.Init.MACAddr[3];
+    netif->hwaddr[4] = heth.Init.MACAddr[4];
+    netif->hwaddr[5] = heth.Init.MACAddr[5];
 
     /* maximum transfer unit */
     netif->mtu = 1500;
@@ -262,50 +229,24 @@ static void _eth_arch_low_level_init(struct netif *netif)
     netif->flags |= NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP;
 
     /* Enable MAC and DMA transmission and reception */
-    HAL_ETH_Start(&EthHandle);
+    HAL_ETH_Start(&heth);
 
     /**** Configure PHY to generate an interrupt when Eth Link state changes ****/
     /* Read Register Configuration */
-#if defined(USE_PHY_DP83848)    
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MICR, &regvalue);
+    HAL_ETH_ReadPHYRegister(&heth, PHY_MICR, &regvalue);
 
     regvalue |= (PHY_MICR_INT_EN | PHY_MICR_INT_OE);
 
     /* Enable Interrupts */
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MICR, regvalue);
+    HAL_ETH_WritePHYRegister(&heth, PHY_MICR, regvalue);
 
     /* Read Register Configuration */
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MISR, &regvalue);
+    HAL_ETH_ReadPHYRegister(&heth, PHY_MISR, &regvalue);
 
     regvalue |= PHY_MISR_LINK_INT_EN;
 
     /* Enable Interrupt on change of link status */
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MISR, regvalue);
-#endif // defined(USE_PHY_DP83848)
-
-#if defined(USE_PHY_LAN8742)
-    /* Read Configuration and Enable Interrupts */
-
-    /*
-    NOTE:
-    Its not necessary to enable interrupts in PHY_IMR register here,
-    if you don't need LINK_DOWN interrupt.
-    
-    PROBLEM:
-    LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-    but if you need to check if LINK is UP again (cable is reconnected),
-    LINK_DOWN interrupt is of course not generated so it's useles in this case. 
-    
-    SOLUTION:
-    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS  
-    */
-    
-    /*
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_IMR, &regvalue);
-    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);     
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_IMR, regvalue);
-    */
-#endif // defined(USE_PHY_LAN8742)
+    HAL_ETH_WritePHYRegister(&heth, PHY_MISR, regvalue);
 #endif
 }
 
@@ -325,17 +266,17 @@ static void _eth_arch_low_level_init(struct netif *netif)
  *       dropped because of memory failure (except for the TCP timers).
  */
 
-static err_t _eth_arch_low_level_output(struct netif *netif, struct pbuf *p)
+static err_t stm32f4_low_level_output(struct netif *netif, struct pbuf *p)
 {
     err_t errval;
     struct pbuf *q;
-    uint8_t *buffer = (uint8_t*)(EthHandle.TxDesc->Buffer1Addr);
+    uint8_t *buffer = (uint8_t*)(heth.TxDesc->Buffer1Addr);
     __IO ETH_DMADescTypeDef *DmaTxDesc;
     uint32_t framelength = 0;
     uint32_t bufferoffset = 0;
     uint32_t byteslefttocopy = 0;
     uint32_t payloadoffset = 0;
-    DmaTxDesc = EthHandle.TxDesc;
+    DmaTxDesc = heth.TxDesc;
     bufferoffset = 0;
     
     
@@ -382,19 +323,19 @@ static err_t _eth_arch_low_level_output(struct netif *netif, struct pbuf *p)
     }
 
     /* Prepare transmit descriptors to give to DMA */
-    HAL_ETH_TransmitFrame(&EthHandle, framelength);
+    HAL_ETH_TransmitFrame(&heth, framelength);
 
     errval = ERR_OK;
 
 error:
 
     /* When Transmit Underflow flag is set, clear it and issue a Transmit Poll Demand to resume transmission */
-    if ((EthHandle.Instance->DMASR & ETH_DMASR_TUS) != (uint32_t)RESET) {
+    if ((heth.Instance->DMASR & ETH_DMASR_TUS) != (uint32_t)RESET) {
         /* Clear TUS ETHERNET DMA flag */
-        EthHandle.Instance->DMASR = ETH_DMASR_TUS;
+        heth.Instance->DMASR = ETH_DMASR_TUS;
 
         /* Resume DMA transmission*/
-        EthHandle.Instance->DMATPDR = 0;
+        heth.Instance->DMATPDR = 0;
     }
     
     sys_mutex_unlock(&tx_lock_mutex);
@@ -411,7 +352,7 @@ error:
  * @return a pbuf filled with the received packet (including MAC header)
  *         NULL on memory error
  */
-static struct pbuf * _eth_arch_low_level_input(struct netif *netif)
+static struct pbuf * stm32f4_low_level_input(struct netif *netif)
 {
     struct pbuf *p = NULL;
     struct pbuf *q;
@@ -425,12 +366,12 @@ static struct pbuf * _eth_arch_low_level_input(struct netif *netif)
 
 
     /* get received frame */
-    if (HAL_ETH_GetReceivedFrame(&EthHandle) != HAL_OK)
+    if (HAL_ETH_GetReceivedFrame(&heth) != HAL_OK)
         return NULL;
 
     /* Obtain the size of the packet and put it into the "len" variable. */
-    len = EthHandle.RxFrameInfos.length;
-    buffer = (uint8_t*)EthHandle.RxFrameInfos.buffer;
+    len = heth.RxFrameInfos.length;
+    buffer = (uint8_t*)heth.RxFrameInfos.buffer;
 
     if (len > 0) {
         /* We allocate a pbuf chain of pbufs from the Lwip buffer pool */
@@ -438,7 +379,7 @@ static struct pbuf * _eth_arch_low_level_input(struct netif *netif)
     }
 
     if (p != NULL) {
-        dmarxdesc = EthHandle.RxFrameInfos.FSRxDesc;
+        dmarxdesc = heth.RxFrameInfos.FSRxDesc;
         bufferoffset = 0;
         for (q = p; q != NULL; q = q->next) {
             byteslefttocopy = q->len;
@@ -464,23 +405,23 @@ static struct pbuf * _eth_arch_low_level_input(struct netif *netif)
 
         /* Release descriptors to DMA */
         /* Point to first descriptor */
-        dmarxdesc = EthHandle.RxFrameInfos.FSRxDesc;
+        dmarxdesc = heth.RxFrameInfos.FSRxDesc;
         /* Set Own bit in Rx descriptors: gives the buffers back to DMA */
-        for (i = 0; i < EthHandle.RxFrameInfos.SegCount; i++) {
+        for (i = 0; i < heth.RxFrameInfos.SegCount; i++) {
             dmarxdesc->Status |= ETH_DMARXDESC_OWN;
             dmarxdesc = (ETH_DMADescTypeDef*)(dmarxdesc->Buffer2NextDescAddr);
         }
 
         /* Clear Segment_Count */
-        EthHandle.RxFrameInfos.SegCount = 0;
+        heth.RxFrameInfos.SegCount = 0;
     }
 
     /* When Rx Buffer unavailable flag is set: clear it and resume reception */
-    if ((EthHandle.Instance->DMASR & ETH_DMASR_RBUS) != (uint32_t)RESET) {
+    if ((heth.Instance->DMASR & ETH_DMASR_RBUS) != (uint32_t)RESET) {
         /* Clear RBUS ETHERNET DMA flag */
-        EthHandle.Instance->DMASR = ETH_DMASR_RBUS;
+        heth.Instance->DMASR = ETH_DMASR_RBUS;
         /* Resume DMA reception */
-        EthHandle.Instance->DMARPDR = 0;
+        heth.Instance->DMARPDR = 0;
     }
     return p;
 }
@@ -490,14 +431,14 @@ static struct pbuf * _eth_arch_low_level_input(struct netif *netif)
  *
  * \param[in] netif the lwip network interface structure
  */
-static void _eth_arch_rx_task(void *arg)
+static void stm32f4_rx_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     struct pbuf    *p;
 
     while (1) {
         sys_arch_sem_wait(&rx_ready_sem, 0);
-        p = _eth_arch_low_level_input(netif);
+        p = stm32f4_low_level_input(netif);
         if (p != NULL) {
             if (netif->input(p, netif) != ERR_OK) {
                 pbuf_free(p);
@@ -507,120 +448,28 @@ static void _eth_arch_rx_task(void *arg)
     }
 }
 
-/*
-TODO: potom asi zahodit následující řádek
-*/
-
-//#include "mbed_logger.h"
-
 /**
  * This task checks phy link status and updates net status
  *
  * \param[in] netif the lwip network interface structure
  */
-static void _eth_arch_phy_task(void *arg)
+static void stm32f4_phy_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     uint32_t phy_status = 0;
     
-    uint32_t reg;
-
-    uint32_t tickstart = 0U;
-
-    /*
-     * check Basic Status Register
-     * and call netif_set_link_up/down function
-     * for the first time
-     */
-    if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
-    	/* bit PHY_LINKED_STATUS is ON */
-        if ((reg & PHY_LINKED_STATUS))
-        {
-        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        }
-        /* bit PHY_LINKED_STATUS is OFF */
-        else
-        {
-        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-        }
-	}
-    
-	/*
-     * If HAL_ETH_Init is called and link is not up
-     * function ends with timeout and Autonegotiation is not enabled
-     *
-     * now it's time to enable auto negotiation
-     */
-	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
-
-		/* Autonegotiation was not enabled in STM32F4xx_hal_eth init */
-    	if((reg&PHY_AUTONEGOTIATION)==0)
-    	{
-    		/* Enable Autonegotiation function */
-    		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
-
-			/*
-			 * Wait for autonegotiation is completed - or timeout
-			 */
-			tickstart = HAL_GetTick();
-			do
-			{
-				HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
-
-				/* Check for the Timeout */
-				if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED)
-				{
-					break;
-				}
-			} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
-
-    	}
-    }
-
     while (1) {
-
-		#if defined(USE_PHY_DP83848)
-        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg) == HAL_OK) {
-        	// bit PHY_LINK_STATUS is ON now but during previous check it was OFF
-            if ((reg & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
+        uint32_t status;
+        if (HAL_ETH_ReadPHYRegister(&heth, PHY_SR, &status) == HAL_OK) {
+            if ((status & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-            // bit PHY_LINK_STATUS is OFF now but during previous check it was ON
-            } else if (!(reg & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
+            } else if (!(status & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
             
-            phy_status = reg;
+            phy_status = status;
         }
-		#endif // defined(USE_PHY_DP83848)
-
-		#if defined(USE_PHY_LAN8742)
-        /*
-		PROBLEM:
-		LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-		but if you need to check if LINK is UP again (cable is reconnected),
-		LINK_DOWN interrupt is of course not generated so it's useles in this case.
-
-		SOLUTION:
-		LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
-		*/
         
-       /* Read Basic Status Register  */
-       if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
-        	/* bit PHY_LINKED_STATUS is ON but during previous check it was OFF */
-        	if ((reg & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS))
-        	{
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        	}
-        	/* bit PHY_LINK_STATUS is OFF but during previous check it was ON */
-        	else if (!(reg & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS))
-        	{
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-            }
-            
-            phy_status = reg;
-        }
-		#endif /* defined(USE_PHY_LAN8742) */
-
         osDelay(PHY_TASK_WAIT);
     }
 }
@@ -634,12 +483,13 @@ static void _eth_arch_phy_task(void *arg)
  * \param[in] ipaddr IP address
  * \return ERR_OK or error code
  */
-static err_t _eth_arch_netif_output(struct netif *netif, struct pbuf *q, ip_addr_t *ipaddr)
+static err_t stm32f4_etharp_output(struct netif *netif, struct pbuf *q, ip_addr_t *ipaddr)
 {
     /* Only send packet is link is up */
     if (netif->flags & NETIF_FLAG_LINK_UP) {
         return etharp_output(netif, q, ipaddr);
     }
+
     return ERR_CONN;
 }
 
@@ -667,14 +517,14 @@ err_t eth_arch_enetif_init(struct netif *netif)
 
 #if LWIP_NETIF_HOSTNAME
     /* Initialize interface hostname */
-    netif->hostname = "lwipstm32";
+    netif->hostname = "lwipstm32f4";
 #endif /* LWIP_NETIF_HOSTNAME */
 
     netif->name[0] = 'e';
     netif->name[1] = 'n';
 
-    netif->output = _eth_arch_netif_output;
-    netif->linkoutput = _eth_arch_low_level_output;
+    netif->output = stm32f4_etharp_output;
+    netif->linkoutput = stm32f4_low_level_output;
 
     /* semaphore */
     sys_sem_new(&rx_ready_sem, 0);
@@ -682,18 +532,19 @@ err_t eth_arch_enetif_init(struct netif *netif)
     sys_mutex_new(&tx_lock_mutex);
 
     /* task */
-    sys_thread_new("_eth_arch_rx_task", _eth_arch_rx_task, netif, DEFAULT_THREAD_STACKSIZE, RECV_TASK_PRI);
-    sys_thread_new("_eth_arch_phy_task", _eth_arch_phy_task, netif, DEFAULT_THREAD_STACKSIZE, PHY_TASK_PRI);
+    sys_thread_new("stm32f4_recv_task", stm32f4_rx_task, netif, DEFAULT_THREAD_STACKSIZE, RECV_TASK_PRI);
+    sys_thread_new("stm32f4_phy_task", stm32f4_phy_task, netif, DEFAULT_THREAD_STACKSIZE, PHY_TASK_PRI);
     
     /* initialize the hardware */
-    _eth_arch_low_level_init(netif);
+    stm32f4_low_level_init(netif);
     
     return ERR_OK;
 }
 
 void eth_arch_enable_interrupts(void)
 {
-    HAL_NVIC_SetPriority(ETH_IRQn, 0x7, 0);
+    HAL_NVIC_SetPriorityGrouping(NVIC_PRIORITYGROUP_4);
+    HAL_NVIC_SetPriority(ETH_IRQn, 0, 0);
     HAL_NVIC_EnableIRQ(ETH_IRQn);
 }
 
@@ -701,3 +552,9 @@ void eth_arch_disable_interrupts(void)
 {
     NVIC_DisableIRQ(ETH_IRQn);
 }
+
+/**
+ * @}
+ */
+
+/* --------------------------------- End Of File ------------------------------ */

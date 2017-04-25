@@ -7,33 +7,10 @@
 #include "cmsis_os.h"
 #include "mbed_interface.h"
 
-#define USE_PHY_LAN8742 1
-//#define USE_PHY_DP8384 1
-
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
 #define PHY_TASK_WAIT           (200)
-
-#if !defined(USE_PHY_DP83848) && !defined(USE_PHY_LAN8742)
-    #define USE_PHY_DP83848 (1)
-#endif
-
-#if defined(USE_PHY_LAN8742)
-    #define ETH_ARCH_PHY_ADDRESS    (0x00)
-#elif defined(USE_PHY_DP8384)
-    #define ETH_ARCH_PHY_ADDRESS    (0x01)
-#else
-    #define ETH_ARCH_PHY_ADDRESS    (0x00)
-#endif
-
-#if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
-    #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
-#endif 
-
-// this is defined in stm32f4xx_hal_eth.c too
-#ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
-#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)1000U)
-#endif
+#define ETH_ARCH_PHY_ADDRESS    (0x00)
 
 ETH_HandleTypeDef EthHandle;
 
@@ -120,8 +97,6 @@ static void _eth_arch_low_level_init(struct netif *netif)
     EthHandle.Init.Speed = ETH_SPEED_100M;
     EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     EthHandle.Init.PhyAddress = ETH_ARCH_PHY_ADDRESS;
-
-
 #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
     MACAddr[0] = MBED_MAC_ADDR_0;
     MACAddr[1] = MBED_MAC_ADDR_1;
@@ -132,7 +107,6 @@ static void _eth_arch_low_level_init(struct netif *netif)
 #else
     mbed_mac_address((char *)MACAddr);
 #endif
-
     EthHandle.Init.MACAddr = &MACAddr[0];
     EthHandle.Init.RxMode = ETH_RXINTERRUPT_MODE;
     EthHandle.Init.ChecksumMode = ETH_CHECKSUM_BY_HARDWARE;
@@ -166,49 +140,6 @@ static void _eth_arch_low_level_init(struct netif *netif)
 
     /* Enable MAC and DMA transmission and reception */
     HAL_ETH_Start(&EthHandle);
-
-    /**** Configure PHY to generate an interrupt when Eth Link state changes ****/
-    /* Read Register Configuration */
-#if defined(USE_PHY_DP83848)    
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MICR, &regvalue);
-
-    regvalue |= (PHY_MICR_INT_EN | PHY_MICR_INT_OE);
-
-    /* Enable Interrupts */
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MICR, regvalue);
-
-    /* Read Register Configuration */
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MISR, &regvalue);
-
-    regvalue |= PHY_MISR_LINK_INT_EN;
-
-    /* Enable Interrupt on change of link status */
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MISR, regvalue);
-#endif // defined(USE_PHY_DP83848)
-
-#if defined(USE_PHY_LAN8742)
-    /* Read Configuration and Enable Interrupts */
-
-    /*
-    NOTE:
-    Its not necessary to enable interrupts in PHY_IMR register here,
-    if you don't need LINK_DOWN interrupt.
-    
-    PROBLEM:
-    LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-    but if you need to check if LINK is UP again (cable is reconnected),
-    LINK_DOWN interrupt is of course not generated so it's useles in this case. 
-    
-    SOLUTION:
-    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS  
-    */
-    
-    /*
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_IMR, &regvalue);
-    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);     
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_IMR, regvalue);
-    */
-#endif // defined(USE_PHY_LAN8742)
 #endif
 }
 
@@ -418,105 +349,17 @@ static void _eth_arch_phy_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     uint32_t phy_status = 0;
-    
-    uint32_t reg;
-
-    uint32_t tickstart = 0U;
-
-    /*
-     * check Basic Status Register
-     * and call netif_set_link_up/down function
-     * for the first time
-     */
-    if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
-    	/* bit PHY_LINKED_STATUS is ON */
-        if ((reg & PHY_LINKED_STATUS))
-        {
-        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        }
-        /* bit PHY_LINKED_STATUS is OFF */
-        else
-        {
-        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-        }
-	}
-    
-	/*
-     * If HAL_ETH_Init is called and link is not up
-     * function ends with timeout and Autonegotiation is not enabled
-     *
-     * now it's time to enable auto negotiation
-     */
-	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
-
-		/* Autonegotiation was not enabled in STM32F4xx_hal_eth init */
-    	if((reg&PHY_AUTONEGOTIATION)==0)
-    	{
-    		/* Enable Autonegotiation function */
-    		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
-
-			/*
-			 * Wait for autonegotiation is completed - or timeout
-			 */
-			tickstart = HAL_GetTick();
-			do
-			{
-				HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
-
-				/* Check for the Timeout */
-				if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED)
-				{
-					break;
-				}
-			} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
-
-    	}
-    }
 
     while (1) {
-
-		#if defined(USE_PHY_DP83848)
-        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg) == HAL_OK) {
-        	// bit PHY_LINK_STATUS is ON now but during previous check it was OFF
-            if ((reg & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
+        uint32_t status;
+        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &status) == HAL_OK) {
+            if ((status & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-            // bit PHY_LINK_STATUS is OFF now but during previous check it was ON
-            } else if (!(reg & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
+            } else if (!(status & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
-            
-            phy_status = reg;
+            phy_status = status;
         }
-		#endif // defined(USE_PHY_DP83848)
-
-		#if defined(USE_PHY_LAN8742)
-        /*
-		PROBLEM:
-		LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-		but if you need to check if LINK is UP again (cable is reconnected),
-		LINK_DOWN interrupt is of course not generated so it's useles in this case.
-
-		SOLUTION:
-		LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
-		*/
-        
-       /* Read Basic Status Register  */
-       if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
-        	/* bit PHY_LINKED_STATUS is ON but during previous check it was OFF */
-        	if ((reg & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS))
-        	{
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        	}
-        	/* bit PHY_LINK_STATUS is OFF but during previous check it was ON */
-        	else if (!(reg & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS))
-        	{
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-            }
-            
-            phy_status = reg;
-        }
-		#endif /* defined(USE_PHY_LAN8742) */
-
         osDelay(PHY_TASK_WAIT);
     }
 }
