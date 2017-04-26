@@ -77,7 +77,7 @@
 #define OS_CLOCK                168000000       // ok
 #endif
 
-#if defined(TARGET_STM32F051R8)
+#elif defined(TARGET_STM32F051R8)
 
 #ifndef INITIAL_SP
 #define INITIAL_SP              (0x20002000UL)
