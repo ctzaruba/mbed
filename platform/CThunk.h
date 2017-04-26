@@ -72,13 +72,11 @@
 
 /* IRQ/Exception compatible thunk entry function */
 typedef void (*CThunkEntry)(void);
-/** @}*/
 
 /**
  * Class for created a pointer with data bound to it
  *
  * @Note Synchronization level: Not protected
- * @ingroup platform
  */
 template<class T>
 class CThunk
@@ -244,3 +242,4 @@ class CThunk
 
 #endif/*__CTHUNK_H__*/
 
+/** @}*/

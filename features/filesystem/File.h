@@ -18,7 +18,7 @@
 #define FILE_H
 
 #include "filesystem/FileSystem.h"
-#include "platform/FileHandle.h"
+#include "drivers/FileLike.h"
 
 namespace mbed {
 /** \addtogroup filesystem */
@@ -27,7 +27,7 @@ namespace mbed {
 
 /** File class
  */
-class File : public FileHandle {
+class File : public FileLike {
 public:
     /** Create an uninitialized file
      *
@@ -75,7 +75,7 @@ public:
      *  @return         The number of bytes read, 0 at end of file, negative error on failure
      */
 
-    virtual ssize_t read(void *buffer, size_t size);
+    virtual ssize_t read(void *buffer, size_t len);
 
     /** Write the contents of a buffer to a file
      *
@@ -83,7 +83,7 @@ public:
      *  @param size     The number of bytes to write 
      *  @return         The number of bytes written, negative error on failure
      */
-    virtual ssize_t write(const void *buffer, size_t size);
+    virtual ssize_t write(const void *buffer, size_t len);
 
     /** Flush any buffers associated with the file
      *

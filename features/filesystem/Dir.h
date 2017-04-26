@@ -18,7 +18,6 @@
 #define DIR_H
 
 #include "filesystem/FileSystem.h"
-#include "platform/DirHandle.h"
 
 namespace mbed {
 /** \addtogroup filesystem */
@@ -27,7 +26,7 @@ namespace mbed {
 
 /** Dir class
  */
-class Dir : public DirHandle {
+class Dir {
 public:
     /** Create an uninitialized directory
      *

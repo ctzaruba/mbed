@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "platform/platform.h"
-#include "platform/FilePath.h"
+#include "drivers/FilePath.h"
 #include "hal/serial_api.h"
 #include "platform/mbed_toolchain.h"
 #include "platform/mbed_semihost_api.h"
@@ -85,11 +85,11 @@ uint32_t mbed_heap_size = 0;
  * put it in a filehandles array and return the index into that array
  * (or rather index+3, as filehandles 0-2 are stdin/out/err).
  */
-static FileHandle *filehandles[OPEN_MAX];
+static FileLike *filehandles[OPEN_MAX];
 static SingletonPtr<PlatformMutex> filehandle_mutex;
 
 namespace mbed {
-void remove_filehandle(FileHandle *file) {
+void remove_filehandle(FileLike *file) {
     filehandle_mutex->lock();
     /* Remove all open filehandles for this */
     for (unsigned int fh_i = 0; fh_i < sizeof(filehandles)/sizeof(*filehandles); fh_i++) {
@@ -120,7 +120,6 @@ static void init_serial() {
 #endif
 }
 
-#if MBED_CONF_FILESYSTEM_PRESENT
 static inline int openmode_to_posix(int openmode) {
     int posix = openmode;
 #ifdef __ARMCC_VERSION
@@ -155,7 +154,6 @@ static inline int openmode_to_posix(int openmode) {
 #endif
     return posix;
 }
-#endif
 
 extern "C" WEAK void mbed_sdk_init(void);
 extern "C" WEAK void mbed_sdk_init(void) {
@@ -235,16 +233,16 @@ extern "C" FILEHANDLE PREFIX(_open)(const char* name, int openmode) {
         filehandle_mutex->unlock();
         return -1;
     }
-    filehandles[fh_i] = (FileHandle*)FILE_HANDLE_RESERVED;
+    filehandles[fh_i] = (FileLike*)FILE_HANDLE_RESERVED;
     filehandle_mutex->unlock();
 
-    FileHandle *res = NULL;
+    FileLike *res = NULL;
 
-    /* FILENAME: ":0x12345678" describes a FileHandle* */
+    /* FILENAME: ":0x12345678" describes a FileLike* */
     if (name[0] == ':') {
         void *p;
         sscanf(name, ":%p", &p);
-        res = (FileHandle*)p;
+        res = (FileLike*)p;
 
     /* FILENAME: "/file_system/file_name" */
     } else {
@@ -297,7 +295,7 @@ extern "C" int PREFIX(_close)(FILEHANDLE fh) {
     if (fh < 3) return 0;
 
     errno = EBADF;
-    FileHandle* fhc = filehandles[fh-3];
+    FileLike* fhc = filehandles[fh-3];
     filehandles[fh-3] = NULL;
     if (fhc == NULL) return -1;
 
@@ -337,7 +335,7 @@ extern "C" int PREFIX(_write)(FILEHANDLE fh, const unsigned char *buffer, unsign
 #endif
         n = length;
     } else {
-        FileHandle* fhc = filehandles[fh-3];
+        FileLike* fhc = filehandles[fh-3];
         if (fhc == NULL) return -1;
 
         n = fhc->write(buffer, length);
@@ -389,7 +387,7 @@ extern "C" int PREFIX(_read)(FILEHANDLE fh, unsigned char *buffer, unsigned int 
 #endif
         n = 1;
     } else {
-        FileHandle* fhc = filehandles[fh-3];
+        FileLike* fhc = filehandles[fh-3];
         if (fhc == NULL) return -1;
 
         n = fhc->read(buffer, length);
@@ -414,7 +412,7 @@ extern "C" int _isatty(FILEHANDLE fh)
     /* stdin, stdout and stderr should be tty */
     if (fh < 3) return 1;
 
-    FileHandle* fhc = filehandles[fh-3];
+    FileLike* fhc = filehandles[fh-3];
     if (fhc == NULL) return -1;
 
     int err = fhc->isatty();
@@ -438,7 +436,7 @@ int _lseek(FILEHANDLE fh, int offset, int whence)
     errno = EBADF;
     if (fh < 3) return 0;
 
-    FileHandle* fhc = filehandles[fh-3];
+    FileLike* fhc = filehandles[fh-3];
     if (fhc == NULL) return -1;
 
 #if defined(__ARMCC_VERSION)
@@ -453,7 +451,7 @@ extern "C" int PREFIX(_ensure)(FILEHANDLE fh) {
     errno = EBADF;
     if (fh < 3) return 0;
 
-    FileHandle* fhc = filehandles[fh-3];
+    FileLike* fhc = filehandles[fh-3];
     if (fhc == NULL) return -1;
 
     int err = fhc->sync();
@@ -469,7 +467,7 @@ extern "C" long PREFIX(_flen)(FILEHANDLE fh) {
     errno = EBADF;
     if (fh < 3) return 0;
 
-    FileHandle* fhc = filehandles[fh-3];
+    FileLike* fhc = filehandles[fh-3];
     if (fhc == NULL) return -1;
 
     return fhc->size();
