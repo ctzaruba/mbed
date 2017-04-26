@@ -17,6 +17,66 @@
 #ifndef MBED_MBED_RTX_H
 #define MBED_MBED_RTX_H
 
+#if defined(TARGET_BYZANCE_WRLSKITG2)
+
+#ifndef INITIAL_SP
+#define INITIAL_SP              (0x20008000UL)
+#endif
+#ifndef OS_TASKCNT
+#define OS_TASKCNT              6   // ok
+#endif
+#ifndef OS_MAINSTKSIZE
+#define OS_MAINSTKSIZE          128      //ok
+#endif
+#ifndef OS_CLOCK
+#define OS_CLOCK                48000000       // ok
+#endif
+
+#elif defined(TARGET_BYZANCE_BUSKITG2)
+
+#ifndef INITIAL_SP
+#define INITIAL_SP              (0x20008000UL)
+#endif
+#ifndef OS_TASKCNT
+#define OS_TASKCNT              6   // ok
+#endif
+#ifndef OS_MAINSTKSIZE
+#define OS_MAINSTKSIZE          128      //ok
+#endif
+#ifndef OS_CLOCK
+#define OS_CLOCK                48000000       // ok
+#endif
+
+#elif defined(TARGET_BYZANCE_YODAG2)
+
+#ifndef INITIAL_SP
+#define INITIAL_SP              (0x20020000UL)
+#endif
+#ifndef OS_TASKCNT
+#define OS_TASKCNT              14   // ok
+#endif
+#ifndef OS_MAINSTKSIZE
+#define OS_MAINSTKSIZE          256      //ok
+#endif
+#ifndef OS_CLOCK
+#define OS_CLOCK                168000000       // ok
+#endif
+
+#elif defined(TARGET_BYZANCE_YODAG2_BOOTLOADER)
+
+#ifndef INITIAL_SP
+#define INITIAL_SP              (0x20020000UL)
+#endif
+#ifndef OS_TASKCNT
+#define OS_TASKCNT              14   // ok
+#endif
+#ifndef OS_MAINSTKSIZE
+#define OS_MAINSTKSIZE          256      //ok
+#endif
+#ifndef OS_CLOCK
+#define OS_CLOCK                168000000       // ok
+#endif
+
 #if defined(TARGET_STM32F051R8)
 
 #ifndef INITIAL_SP
