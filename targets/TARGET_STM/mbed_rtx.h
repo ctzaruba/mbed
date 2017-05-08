@@ -77,6 +77,36 @@
 #define OS_CLOCK                168000000       // ok
 #endif
 
+#elif defined(TARGET_BYZANCE_YODAG3E)
+
+#ifndef INITIAL_SP
+#define INITIAL_SP              (0x20020000UL)
+#endif
+#ifndef OS_TASKCNT
+#define OS_TASKCNT              14   // ok
+#endif
+#ifndef OS_MAINSTKSIZE
+#define OS_MAINSTKSIZE          256      //ok
+#endif
+#ifndef OS_CLOCK
+#define OS_CLOCK                168000000       // ok
+#endif
+
+#elif defined(TARGET_BYZANCE_YODAG3E_BOOTLOADER)
+
+#ifndef INITIAL_SP
+#define INITIAL_SP              (0x20020000UL)
+#endif
+#ifndef OS_TASKCNT
+#define OS_TASKCNT              14   // ok
+#endif
+#ifndef OS_MAINSTKSIZE
+#define OS_MAINSTKSIZE          256      //ok
+#endif
+#ifndef OS_CLOCK
+#define OS_CLOCK                168000000       // ok
+#endif
+
 #elif defined(TARGET_STM32F051R8)
 
 #ifndef INITIAL_SP

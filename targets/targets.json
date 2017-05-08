@@ -40,6 +40,27 @@
         "exclude_paths": ["rtos", "events", "features/netsocket", "features/frameworks", "features/mbedtls"],
         "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
+     "BYZANCE_YODAG3E": {
+        "inherits": ["Target"],
+        "core": "Cortex-M4F",
+        "progen": {"target": "Byzance-YodaG3E"},
+        "extra_labels": ["STM", "STM32F4", "STM32F417", "STM32F417VE", "STM32F417xE"],
+        "supported_toolchains": ["GCC_ARM"],
+        "default_toolchain": "GCC_ARM",
+        "features": ["LWIP"],
+        "exclude_paths": ["features/frameworks"],
+        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
+    },
+    "BYZANCE_YODAG3E_BOOTLOADER": {
+        "inherits": ["Target"],
+        "core": "Cortex-M4F",
+        "progen": {"target": "Byzance-YodaG3E-bootloader"},
+        "extra_labels": ["STM", "STM32F4", "STM32F417", "STM32F417VE", "STM32F417xE"],
+        "supported_toolchains": ["GCC_ARM"],
+        "default_toolchain": "GCC_ARM",
+        "exclude_paths": ["rtos", "events", "features/netsocket", "features/frameworks", "features/mbedtls"],
+        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
+    },
     "BYZANCE_BUSKITG2": {
         "inherits": ["Target"],
         "core": "Cortex-M0",
