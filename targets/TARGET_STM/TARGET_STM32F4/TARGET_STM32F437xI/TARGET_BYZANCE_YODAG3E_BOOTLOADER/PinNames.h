@@ -195,8 +195,9 @@ typedef enum {
     // Generic signals namings
     LED_RED     = PD_13,
     LED_GREEN   = PD_14,
+    LED_GRN     = LED_GREEN, // compatibility
     LED_BLUE    = PD_15,
-
+    LED_SYS     = LED_RED, // compatibility
     LED1        = LED_GREEN,
     LED2        = LED_RED,
     USER_BUTTON = PA_0,
