@@ -222,13 +222,16 @@ typedef enum {
     USB_FS_OC   = PD_14,
     USB_FS_PW   = PD_15,
 
-    MEM_CS      = PD_7,
-    MEM_W       = PE_0,
-    MEM_HLD     = PE_1,
-
     SPI2_MOSI   = PC_3,
     SPI2_MISO   = PC_2,
     SPI2_SCK    = PB_10,
+
+    MEM_MOSI    = SPI2_MOSI, 
+    MEM_MISO    = SPI2_MISO,
+    MEM_CLK     = SPI2_SCK, 
+    MEM_CS      = PD_7,
+    MEM_W       = PE_0,
+    MEM_HLD     = PE_1,
 
     SPI1_MOSI   = PB_5,
     SPI1_MISO   = PB_4,

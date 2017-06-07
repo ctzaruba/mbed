@@ -209,11 +209,7 @@ typedef enum {
     USBRX       = SERIAL_RX,
     I2C_SCL     = PB_8, /* I2C1 */
     I2C_SDA     = PB_9,
-    //SPI_MOSI    = PA_7,
-    //SPI_MISO    = PA_6,
-    //SPI_SCK     = PA_5,
-    //SPI_CS      = PB_6,
-    //PWM_OUT     = PB_3,
+
 
     USB_FS_5V   = PA_9,
     USB_FS_DP   = PA_12,
@@ -221,14 +217,17 @@ typedef enum {
     USB_FS_ID   = PA_10,
     USB_FS_OC   = PD_14,
     USB_FS_PW   = PD_15,
-
-    MEM_CS      = PD_7,
-    MEM_W       = PE_0,
-    MEM_HLD     = PE_1,
-
+    
     SPI2_MOSI   = PC_3,
     SPI2_MISO   = PC_2,
     SPI2_SCK    = PB_10,
+
+    MEM_MOSI    = SPI2_MOSI,
+    MEM_MISO    = SPI2_MISO,
+    MEM_CLK     = SPI2_SCK, 
+    MEM_CS      = PD_7,
+    MEM_W       = PE_0,
+    MEM_HLD     = PE_1,
 
     SPI1_MOSI   = PB_5,
     SPI1_MISO   = PB_4,
