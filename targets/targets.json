@@ -47,7 +47,9 @@
         "extra_labels": ["STM", "STM32F4", "STM32F417", "STM32F417VE", "STM32F417xE"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
-        "features": ["LWIP", "COMMON_PAL", "NANOSTACK", "LOWPAN_BORDER_ROUTER"],
+        "features": ["LWIP", "COMMON_PAL", "NANOSTACK", "LOWPAN_BORDER_ROUTER","LOWPAN_ROUTER"],
+        "mbed-trace.enable": 1,
+        "debug-trace": "true",
         "nanostack.configuration":"lowpan_border_router",
         "exclude_paths": ["features/frameworks"],
         "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
