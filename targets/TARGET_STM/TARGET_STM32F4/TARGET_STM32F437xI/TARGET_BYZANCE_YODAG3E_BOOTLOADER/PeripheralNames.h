@@ -56,7 +56,7 @@ typedef enum {
 
 #define STDIO_UART_TX  PC_10
 #define STDIO_UART_RX  PC_11
-#define STDIO_UART     UART_3
+#define STDIO_UART     UART_4
 
 typedef enum {
     SPI_1 = (int)SPI1_BASE,
