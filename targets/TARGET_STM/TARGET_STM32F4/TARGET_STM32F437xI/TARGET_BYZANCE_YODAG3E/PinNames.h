@@ -193,8 +193,8 @@ typedef enum {
     ADC_VBAT = 0xF2,
 
     // Generic signals namings
-    LED_RED     = PD_13,
-    LED_GREEN   = PD_14,
+    LED_RED     = PD_14,
+    LED_GREEN   = PD_13,
     LED_GRN     = LED_GREEN, // compatibility
     LED_BLUE    = PD_15,
     LED_SYS     = LED_RED, // compatibility
