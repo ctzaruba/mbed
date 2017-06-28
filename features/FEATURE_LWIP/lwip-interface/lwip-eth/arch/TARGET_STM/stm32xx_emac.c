@@ -6,9 +6,13 @@
 #include <string.h>
 #include "cmsis_os.h"
 #include "mbed_interface.h"
+#include "arm_hal_phy.h"
+#include "eth_arch.h"
+#include "nat64_dri.h"
+#define ENET_HDR_LEN                  (14)
 
 #define USE_PHY_LAN8742 1
-#define USE_NAT64
+
 //#define USE_PHY_DP8384 1
 
 #if defined(USE_NAT64)
@@ -226,38 +230,42 @@ static void _eth_arch_low_level_init(struct netif *netif)
 
 static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
 {
-	nat64_convert_6to4(data_ptr,&data_len);
+
 
 
 	int ret;
 
     /*Sanity Check*/
     if (data_len > ETH_MAX_ETH_PAYLOAD) {
-        tr_error("Packet size bigger than ETH_MAX_ETH_PAYLOAD.");
+        //tr_error("Packet size bigger than ETH_MAX_ETH_PAYLOAD.");
         return -1;
     }
 
     // Get lock
-    eth_if_lock();
-
+    //eth_if_lock();
+    static uint8_t buf[1500];
     /* Setup transfer */
     ip4_addr_t dest_ip;
-    struct pbuf mybuf;
-    memcpy(mybuf.payload,data_ptr,data_len);
+    nat64_convert_6to4(data_ptr,&data_len,&dest_ip,my_netif->ip_addr);
+    struct pbuf *mybuf;
+    mybuf = pbuf_alloc(PBUF_TRANSPORT,data_len,PBUF_RAM);
+    memcpy(mybuf->payload,data_ptr,data_len);
+    mybuf->tot_len=data_len;
+    mybuf->len=data_len;
 
-    memcpy(&dest_ip.addr,&data_ptr[30],4);
-    mybuf.tot_len=data_len;
-    _eth_arch_netif_output_ipv4(my_netif,&mybuf,dest_ip);
+    _eth_arch_netif_output_ipv4(my_netif,mybuf,&dest_ip);
+    pbuf_free(mybuf);
+    mybuf = NULL;
 
    // ret = stm32_eth_arch_low_level_output(data_ptr, data_len+10);
 
     // Release lock
-    eth_if_unlock();
+    //eth_if_unlock();
 
     return (ret == ERR_OK) ? 0 : -1;
 }
 
-static int8_t stm32_eth_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,data_protocol_e data_flow)
+int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,data_protocol_e data_flow)
 {
     int retval = -1;
 
@@ -273,6 +281,7 @@ static int8_t stm32_eth_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_
 
 static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state, uint8_t not_required)
 {
+	printf("state control called\n");
     switch(state){
         case PHY_INTERFACE_DOWN:
             break;
@@ -294,31 +303,56 @@ static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state,
     return 0;
 }
 
-void arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(uint8_t, int8_t))
+static int8_t stm32_eth_phy_address_write(phy_address_type_e address_type, uint8_t *address_ptr)
+{
+    int8_t retval = 0;
+
+    switch(address_type){
+        case PHY_MAC_48BIT:
+        	//stm32_set_mac_48bit(address_ptr); /* betzw - WAS: stm32_eth_set_address(address_ptr);
+        	                                    /* But once initialized, we cannot change MAC address in the driver!?!
+        	 	 	 	 	 	 	 	 	   */
+            break;
+        case PHY_MAC_64BIT:
+        case PHY_MAC_16BIT:
+        case PHY_MAC_PANID:
+            retval=-1;
+            break;
+    }
+
+    return retval;
+}
+
+static uint8_t eth_driver_enabled = 0;
+
+int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(uint8_t, int8_t))
 {
     if (eth_interface_id < 0) {
 
         eth_device_driver.PHY_MAC = mac_ptr;
-        eth_device_driver.address_write = NULL;
-        eth_device_driver.driver_description = (const char*) "NAT64";
+        eth_device_driver.address_write = &stm32_eth_phy_address_write;
+
+        eth_device_driver.driver_description = (const char*) "ETH";
         eth_device_driver.link_type = PHY_LINK_TUN;
-        eth_device_driver.phy_MTU = 1500;
+        eth_device_driver.phy_MTU = ((uint32_t)1500U);
         eth_device_driver.phy_header_length = 0;
         eth_device_driver.phy_tail_length = 0;
         eth_device_driver.state_control = &stm32_eth_phy_interface_state_control;
-        eth_device_driver.tx = &stm32_eth_phy_tx;
+        eth_device_driver.tx = &stm32_tun_phy_tx;
         eth_device_driver.phy_rx_cb = NULL;
         eth_device_driver.phy_tx_done_cb = NULL;
         eth_interface_id = arm_net_phy_register(&eth_device_driver);
         driver_readiness_status_callback = driver_status_cb;
 
         if (eth_interface_id < 0){
-            printf("Ethernet Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
+            printf("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
             driver_readiness_status_callback(0, eth_interface_id);
             return;
         }
+        eth_driver_enabled = 1;
     }
-    driver_readiness_status_callback(true, eth_interface_id);
+    //driver_readiness_status_callback(true, eth_interface_id);
+    return eth_interface_id;
 
 /*
     if (!eth_driver_enabled) {
@@ -526,14 +560,30 @@ static void _eth_arch_rx_task(void *arg)
         sys_arch_sem_wait(&rx_ready_sem, 0);
         p = _eth_arch_low_level_input(netif);        
         if (p != NULL) {
-            uint8_t *bufpo = (uint8_t *)p->payload;
+            static uint8_t bufpo[1500];// = (uint8_t *)p->payload;
+            memcpy(bufpo,p->payload,p->len);
             uint16_t type = ((bufpo[12]<<8)&0xff00)|bufpo[13];
-            bool to_nat = ( type==0x8000 && (bufpo[23]==17 || bufpo[23]==6) )? true : false; // if IPv4 and (UDP or TCP)
-            if(to_nat)    //if IPv4, call na64 function
-                printf("rec frame type %02x%02x %d.%d.%d.%d\n",bufpo[12],bufpo[13] ,bufpo[26],bufpo[27],bufpo[28],bufpo[29]);
-            if (netif->input(p, netif) != ERR_OK) {                
-                pbuf_free(p);
-                p = NULL;
+            uint16_t len=p->len;
+            //printf("rec type %d\n",type);
+            bool to_nat = ( type==0x800 && (bufpo[23]==17 || bufpo[23]==6) )? true : false; // if IPv4 and (UDP or TCP)
+            if(nat64_convert_4to6(bufpo,&len)==0){   //if zero, packet is not changed and is not to nat
+            	if (netif->input(p, netif) != ERR_OK) {
+					pbuf_free(p);
+					p = NULL;
+				}
+            }
+            else{
+            	//else it is converted to IPv6 with NAT table and can be sent to lowpan
+            	//printf("rec frame type %02x%02x %d.%d.%d.%d\n",bufpo[12],bufpo[13] ,bufpo[26],bufpo[27],bufpo[28],bufpo[29]);
+            	if(eth_device_driver.phy_rx_cb){
+            		for(uint16_t i=0;i<len;i++){
+            			printf("%d:%02x ",i,bufpo[i]);
+            		}
+            		printf("\ncalled phy rx cb with len %d\n",len);
+            		eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
+            	}
+            	pbuf_free(p);
+            	p = NULL;
             }
         }
     }
@@ -662,11 +712,7 @@ static void _eth_arch_phy_task(void *arg)
  */
 #if LWIP_IPV4
 static err_t _eth_arch_netif_output_ipv4(struct netif *netif, struct pbuf *q, const ip4_addr_t *ipaddr)
-{   //call this function in nat 64 to send IPv4 packet
-    printf("IP addr is %08x\n",*ipaddr);
-    uint8_t *bufpo = (uint8_t *)q->payload;
-    printf("src IP addr is %d.%d.%d.%d\n",bufpo[12],bufpo[13],bufpo[14],bufpo[15]);
-    /* Only send packet is link is up */
+{
     if (netif->flags & NETIF_FLAG_LINK_UP) {
         return etharp_output(netif, q, ipaddr);
     }
