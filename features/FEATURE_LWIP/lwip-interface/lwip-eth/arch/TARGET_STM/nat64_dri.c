@@ -203,7 +203,6 @@ uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4
 	p[9]=0x06;					//udp - změnit dle typu
 	memset(&p[10],0,2);			//no ipv4 checksum
 	memcpy(&p[12],&src,4);		//fill src ip addre
-	p[15]=230;
 	memcpy(&p[16],&ipv4,4);		//fill dest ip addr
 	memcpy(&dest_ip->addr,&ipv4,4);
 	//fill tcp things

@@ -55,6 +55,10 @@ void MeshInterfaceNanostack::mesh_network_handler(mesh_connection_status_t statu
 nsapi_error_t MeshInterfaceNanostack::register_phy()
 {
     nanostack_lock();
+    uint8_t my_mac[8]={0xaa,0xbb,0xcc,0xaa,0xbb,0xcc,0xaa,0xbb};
+    mbed_mac_address((char *)my_mac);
+    memcpy(eui64,my_mac,sizeof(my_mac));
+    phy->set_mac_address(my_mac);
 
     _device_id = phy->phy_register();
     if (_device_id < 0) {
@@ -62,7 +66,7 @@ nsapi_error_t MeshInterfaceNanostack::register_phy()
         return -1;
     }
     // Read mac address after registering the device.
-    phy->get_mac_address(eui64);
+
     sprintf(mac_addr_str, "%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x", eui64[0], eui64[1], eui64[2], eui64[3], eui64[4], eui64[5], eui64[6], eui64[7]);
 
     nanostack_unlock();
