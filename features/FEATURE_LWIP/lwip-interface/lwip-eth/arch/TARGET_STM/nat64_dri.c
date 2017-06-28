@@ -206,7 +206,7 @@ uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4
 	memcpy(&p[16],&ipv4,4);		//fill dest ip addr
 	memcpy(&dest_ip->addr,&ipv4,4);
 	//fill tcp things
-	printf("copying %d\n",max_size-24);
+	//printf("copying %d\n",max_size-24);
 	memmove(&p[20],&p[54],max_size-24);	//shift data
 	p[20]=pseudoport>>8;
 	p[21]=pseudoport&0x00ff;
@@ -220,13 +220,14 @@ uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4
 	//memcpy(&p[6],mac1,4);
 	//printf("\n");
 	*len-=4;
+	/*
 	for(uint16_t i=0; i<*len; i++){
 			printf("%2d: %02x  ",i,p[i]);
 			if(i%4==3 && i!=0)
 				printf("\t");
 			if(i%8==7 && i!=0)
 				printf("\n");
-	}
+	}*/
 	return 0;
 }
 
@@ -239,10 +240,10 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
 	if(p[10] != 17 && p[10] != 6)
 		is_nat=0;
 	if(!is_nat){
-		printf("recieved packet not to nat\n");
+		//printf("recieved packet not to nat\n");
 		return -1;	//not to nat
 	}
-	printf("info: recieved packet to NAT %d len %d\n",p[10],*len);
+	printf("info: recieved packet to NAT type %d len %d\n",p[10],*len);
 	/*for(uint16_t i=0; i<*len; i++){
 		printf("%2d: %02x  ",i,p[i]);
 		if(i%4==3 && i!=0)
@@ -252,7 +253,7 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
 	}*/
 	printf("\n");
 	if(p[10]==6){
-		printf("parsing TCP\n");
+		//printf("parsing TCP\n");
 		return nat64_convert_6to4_tcp(p,len,dest_ip,src);
 	}
 	memmove(p+10,p,*len);
@@ -260,14 +261,14 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
 	uint16_t l=p[59]|(p[58]<<8);
 	memcpy(&ipv4,p+50,4);
 	memcpy(&dest_ip->addr,p+50,4);
-	printf("dest ip is %x\n",dest_ip->addr);
+	//printf("dest ip is %x\n",dest_ip->addr);
 	uint16_t ports = (p[54]<<8)|p[55];
 	uint16_t portd = (p[56]<<8)|p[57];
-	printf("creating row\n");
+	//printf("creating row\n");
 	uint16_t pseudoport = nat64_create_row(ipv4,&p[22],portd,ports,p[20]);
-	printf("pseoudo port n is %d\n",pseudoport);
+	//printf("pseoudo port n is %d\n",pseudoport);
 	if(pseudoport == 0 ){
-		printf("warn: NAT64 table is full\n");
+		//printf("warn: NAT64 table is full\n");
 		return -2;	//NAT64 table is full
 	}
 	//p[12]=0x08; p[13]=0x00;		//type ipv4
@@ -275,7 +276,7 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
 	p[1]=0x00;					//no services, framgentation etc
 	uint16_t tot_len = l+20;
 	p[2]=(tot_len&0xff00)>>8; p[3]=tot_len&0xff;	//total len
-	printf("total len id %d\n",tot_len);
+	//printf("total len id %d\n",tot_len);
 	memset(&p[4],0x00,4);		//no fragmentation
 	p[8]=0x80;					//ttl
 	p[9]=0x11;					//udp - změnit dle typu
@@ -286,14 +287,14 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
 	p[20]=pseudoport>>8;
 	p[21]=pseudoport&0x00ff;
 	*len=tot_len;
-	printf("sending UDP packet, len %d\n",*len);
+	/*printf("sending UDP packet, len %d\n",*len);
 	for(uint16_t i=0; i<*len; i++){
 		printf("%2d: %02x  ",i,p[i]);
 		if(i%4==3 && i!=0)
 			printf("\t");
 		if(i%8==7 && i!=0)
 			printf("\n");
-	}
+	}*/
 	//uint8_t mac1[]={0xc8,0xd3,0xff,0xcd,0x0f,0xb5};
 
 	//memcpy(p,mac1,6);
@@ -308,8 +309,8 @@ uint16_t nat64_create_row(uint32_t ipv4, uint8_t *ipv6, uint16_t portd4, uint16_
 		if(nat_list[i].ipv4==ipv4)
 			if(portd4==nat_list[i].port4 && port6==nat_list[i].port6){
 				if(memcmp(ipv6,nat_list[i].ipv6,16)==0){
-					printf("row already exists\n");
-					nat64_print_table();
+					//printf("row already exists\n");
+					//nat64_print_table();
 					return(nat_list[i].pseudoport);	//in case it does, return pseudo port
 				}
 			}
@@ -327,6 +328,7 @@ uint16_t nat64_create_row(uint32_t ipv4, uint8_t *ipv6, uint16_t portd4, uint16_
 	nat_list[nat64_index].pseudoport=pseudoport;
 	nat_list[nat64_index].type=type;
 	nat64_index++;
+	printf("creating row; new table is:\n");
 	nat64_print_table();
 	return pseudoport;
 }

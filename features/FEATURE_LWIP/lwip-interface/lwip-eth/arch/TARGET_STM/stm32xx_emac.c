@@ -230,7 +230,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
 
 static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
 {
-
+	//printf("eth send called\n");
 
 
 	int ret;
@@ -281,7 +281,7 @@ int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,
 
 static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state, uint8_t not_required)
 {
-	printf("state control called\n");
+	//printf("state control called\n");
     switch(state){
         case PHY_INTERFACE_DOWN:
             break;
@@ -576,10 +576,10 @@ static void _eth_arch_rx_task(void *arg)
             	//else it is converted to IPv6 with NAT table and can be sent to lowpan
             	//printf("rec frame type %02x%02x %d.%d.%d.%d\n",bufpo[12],bufpo[13] ,bufpo[26],bufpo[27],bufpo[28],bufpo[29]);
             	if(eth_device_driver.phy_rx_cb){
-            		for(uint16_t i=0;i<len;i++){
+            		/*for(uint16_t i=0;i<len;i++){
             			printf("%d:%02x ",i,bufpo[i]);
-            		}
-            		printf("\ncalled phy rx cb with len %d\n",len);
+            		}*/
+            		//printf("\ncalled phy rx cb with len %d\n",len);
             		eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
             	}
             	pbuf_free(p);
