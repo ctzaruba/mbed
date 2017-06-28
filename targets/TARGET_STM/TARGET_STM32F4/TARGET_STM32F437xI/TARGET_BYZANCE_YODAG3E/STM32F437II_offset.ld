@@ -1,9 +1,9 @@
 /* Linker script to configure memory regions. */
 MEMORY
 { 
-  FLASH (rx) : ORIGIN = 0x08010000, LENGTH = 512K - 64K
+  FLASH (rx) : ORIGIN = 0x08010000, LENGTH = 2048k - 64k 
   CCM (rwx) : ORIGIN = 0x10000000, LENGTH = 64K
-  RAM (rwx) : ORIGIN = 0x20000188, LENGTH = 128k - 0x188 
+  RAM (rwx) : ORIGIN = 0x200001AC, LENGTH = 192k - 0x1AC /* (91 + 16)*4 */
 }
 
 /* Linker script to place sections and symbol values. Should be used together
