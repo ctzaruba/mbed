@@ -14,52 +14,55 @@ uint16_t nat64_index=0;
 uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 
 	//printf("converting from IPv4 to IPv6 TCP len %d\n",*len);
-
+	if(len<52){
+		printf("warn: TCP datagram too short\n");
+		return 0;
+	}
+	uint16_t payload_len=((p[16]<<8)|p[17])-20;
+	if(payload_len+14+20 > *len){		//14 - Ethernet header, 20 IP header; it doesnt have to be eaqual, frame can have some padding bytes
+		printf("warn: ip header says packet is longer then really is\n");
+	}
 	uint8_t buf[100];
 	memset(buf,0,sizeof(buf));
-	buf[2]=0x86; buf[3]=0xdd;	//ipv6 identificator
+	buf[2]=0x86; buf[3]=0xdd;			//ipv6 identificator
 	buf[4]=0x60;memset(&buf[5],0,3);	//ip version=6, no flags
-	uint16_t payload_len=((p[16]<<8)|p[17])-20;//*len-34;
+	//uint16_t payload_len=((p[16]<<8)|p[17])-20;//*len-34;
 	//printf("payload len is %d in header %d\n",payload_len,(p[16]<<8)|p[17]);
 
 	buf[8]=payload_len>>8;
 	buf[9]=payload_len&0xff;//8-9 len
-	buf[10]=6;	//tcp
-	buf[11]=128;	//hop-limit
+	buf[10]=6;				//tcp
+	buf[11]=128;			//hop-limit
 	memcpy(&buf[12],nat64_prefix,sizeof(nat64_prefix));		//fill source IP with prefix
 	memcpy(&buf[24],&myrow->ipv4,4);
-	memcpy(&buf[28],myrow->ipv6,16);
+	memcpy(&buf[28],myrow->ipv6,16);						//fill dest address
 	memmove(&p[44],&p[34],*len-34);							//44 - data start
 	*len+=10;
 	//return 1;
-	memcpy(p,buf,44);
+	memcpy(p,buf,44);			//fill header
 	//printf("dest port %d\n",myrow->port6);
-	p[46]=myrow->port6>>8;
+	p[46]=myrow->port6>>8;		//fill port
 	p[47]=(myrow->port6)&0x00ff;
 
 	//p[51]-=2;
 
 	//return 1;
 	//tcp checksum calculation
+	//pseudo-header
 	uint32_t header=0,sum=0;
 	for(uint8_t i=0; i<16;i++){
-		//printf(" + %x",(p[12+2*i]<<8)|p[12+2*i+1]);
 		header+=(p[12+2*i]<<8)|p[12+2*i+1];
 	}
-	//printf("\nsum of ip addresses %x\n",header);
 	header+=6;	//protocol type TCP
 	header+=payload_len;//*len-44;	//length
-	//printf("len is %d\n",*len-44);
 	memset(&p[60],0,2);	//checksum is zero
 	uint16_t half=payload_len>>1;
 	for(uint8_t i=0; i<half;i++){
 		sum+=(p[44+2*i]<<8)|p[44+2*i+1];
-		//printf("+ %x ",(p[44+2*i]<<8)|p[44+2*i+1]);
 		if (sum & 0x80000000)
 			sum = (sum & 0xFFFF) + (sum >> 16);
 	}
 	if((payload_len)%2){	//if num of data bytes is even, add padding byte (only for calculation purpose)
-		//printf("add padding on pos %d\n",payload_len);
 		sum+=((p[44+payload_len-1]<<8)&0xff00);
 	}
 	sum+=header;
@@ -83,6 +86,11 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
 	//printf("4to6 called\n");
 	//return 0;
+	//check packet len integrity
+	if(len<42){
+		return 0;
+		printf("warn: packet too short\n");
+	}
 	uint32_t src_ip;
 	memcpy(&src_ip,p+26,4);
 	uint8_t type=p[23];
