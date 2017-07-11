@@ -5,7 +5,7 @@
  *      Author: martin
  */
 #include "nat64_dri.h"
-
+#include "pbuf.h"
 const uint8_t nat64_prefix[] = NAT_PREFIX;
 
 NAT64row nat_list[NAT64_LIST_SIZE];
@@ -14,14 +14,15 @@ uint16_t nat64_index=0;
 uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 
 	//printf("converting from IPv4 to IPv6 TCP len %d\n",*len);
-	if(len<52){
+	if(*len<52){
 		printf("warn: TCP datagram too short\n");
 		return 0;
 	}
 	uint16_t payload_len=((p[16]<<8)|p[17])-20;
 	if(payload_len+14+20 > *len){		//14 - Ethernet header, 20 IP header; it doesnt have to be eaqual, frame can have some padding bytes
-		printf("warn: ip header says packet is longer then really is\n");
+		printf("w\n");
 	}
+	//printf("t%d\n",payload_len);
 	uint8_t buf[100];
 	memset(buf,0,sizeof(buf));
 	buf[2]=0x86; buf[3]=0xdd;			//ipv6 identificator
@@ -49,6 +50,7 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 	//return 1;
 	//tcp checksum calculation
 	//pseudo-header
+	//printf("checksum\n");
 	uint32_t header=0,sum=0;
 	for(uint8_t i=0; i<16;i++){
 		header+=(p[12+2*i]<<8)|p[12+2*i+1];
@@ -57,11 +59,20 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 	header+=payload_len;//*len-44;	//length
 	memset(&p[60],0,2);	//checksum is zero
 	uint16_t half=payload_len>>1;
-	for(uint8_t i=0; i<half;i++){
+	for(uint16_t i=0; i<half;i++){
+		//printf("byte: %d\n",i>>1);
 		sum+=(p[44+2*i]<<8)|p[44+2*i+1];
 		if (sum & 0x80000000)
 			sum = (sum & 0xFFFF) + (sum >> 16);
 	}
+
+	/*	uint16_t *buf16=&p[44];
+	for(uint8_t i=0; i<half;i++){
+			sum+=*buf16++;
+			if (sum & 0x80000000)
+				sum = (sum & 0xFFFF) + (sum >> 16);
+		}*/
+
 	if((payload_len)%2){	//if num of data bytes is even, add padding byte (only for calculation purpose)
 		sum+=((p[44+payload_len-1]<<8)&0xff00);
 	}
@@ -71,7 +82,7 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 	uint16_t nsum=(uint16_t)~sum;	//negation
 	p[60]=(nsum&0xff00)>>8;		//write checksum
 	p[61]=nsum&0x00ff;
-/*	for(uint16_t i=0; i<*len; i++){
+	/*for(uint16_t i=0; i<*len; i++){
 		printf("%2d: %02x  ",i,p[i]);
 		if(i%4==3 && i!=0)
 			printf("\t");
@@ -80,6 +91,7 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 	}
 	printf("\n");*/
 	//*len-=2;
+	//printf("calculated\n");
 	return 1;
 }
 
@@ -87,7 +99,7 @@ uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
 	//printf("4to6 called\n");
 	//return 0;
 	//check packet len integrity
-	if(len<42){
+	if(*len<42){
 		return 0;
 		printf("warn: packet too short\n");
 	}
@@ -108,6 +120,8 @@ uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
 	if(myrow==NULL){	//packet didnt matched
 		return 0;
 	}
+
+	//printf("t%d\n",*len);
 	//printf("converting packet\n");
 	if(myrow->type == 6){
 		return nat64_convert_4to6_tcp(myrow,p,len);
@@ -179,7 +193,9 @@ uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
 
 uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_addr_t src){
 
-	uint16_t max_size=*len;/*
+	uint16_t max_size=*len;
+	//printf("len is %d\n",max_size);
+	/*
 	printf("len is %d\n",max_size);
 	for(uint16_t i=0; i<max_size; i++){
 		printf("%2d: %02x  ",i,p[i]);
@@ -204,7 +220,7 @@ uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4
 	p[0]=0x45;					//ipv4, header len=20B
 	p[1]=0x00;					//no services, framgentation etc
 	uint16_t tot_len=max_size-24;
-	p[2]=tot_len<<8;
+	p[2]=tot_len>>8;
 	p[3]=tot_len&0xff;
 	memset(&p[4],0x00,4);		//no fragmentation
 	p[8]=0x80;					//ttl
@@ -236,6 +252,21 @@ uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4
 			if(i%8==7 && i!=0)
 				printf("\n");
 	}*/
+	return 0;
+}
+
+uint8_t nat64_check(struct pbuf *p){
+	uint32_t src_ip;
+	uint8_t *po = (uint8_t*)p->payload;
+	memcpy(&src_ip,po+26,4);
+	uint8_t type=po[23];
+	uint16_t dest_port=(po[36]<<8)|po[37];
+	uint16_t source_port=(po[34]<<8)|po[35];
+	for(uint8_t i=0; i< nat64_index; i++){
+		if( dest_port==nat_list[i].pseudoport && nat_list[i].port4==source_port && type==nat_list[i].type){//nat_list[i].ipv4==src_ip &&	//if pseudoport, port and type marches
+			return 1;
+		}
+	}
 	return 0;
 }
 

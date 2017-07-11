@@ -124,8 +124,6 @@ void ETH_IRQHandler(void)
 static void _eth_arch_low_level_init(struct netif *netif)
 {
 	my_netif=netif;
-    uint32_t regvalue = 0;
-    HAL_StatusTypeDef hal_eth_init_status;
 
     /* Init ETH */
     uint8_t MACAddr[6];
@@ -151,7 +149,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
     EthHandle.Init.RxMode = ETH_RXINTERRUPT_MODE;
     EthHandle.Init.ChecksumMode = ETH_CHECKSUM_BY_HARDWARE;
     EthHandle.Init.MediaInterface = ETH_MEDIA_INTERFACE_RMII;
-    hal_eth_init_status = HAL_ETH_Init(&EthHandle);
+    HAL_StatusTypeDef hal_eth_init_status = HAL_ETH_Init(&EthHandle);
 
     /* Initialize Tx Descriptors list: Chain Mode */
     HAL_ETH_DMATxDescListInit(&EthHandle, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
@@ -243,7 +241,6 @@ static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
 
     // Get lock
     //eth_if_lock();
-    static uint8_t buf[1500];
     /* Setup transfer */
     ip4_addr_t dest_ip;
     nat64_convert_6to4(data_ptr,&data_len,&dest_ip,my_netif->ip_addr);
@@ -281,7 +278,7 @@ int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,
 
 static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state, uint8_t not_required)
 {
-	//printf("state control called\n");
+	printf("state control called %d\n",state);
     switch(state){
         case PHY_INTERFACE_DOWN:
             break;
@@ -347,7 +344,7 @@ int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(ui
         if (eth_interface_id < 0){
             printf("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
             driver_readiness_status_callback(0, eth_interface_id);
-            return;
+            return eth_interface_id;
         }
         eth_driver_enabled = 1;
     }
@@ -555,35 +552,29 @@ static void _eth_arch_rx_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     struct pbuf    *p;
-
+    static uint8_t bufpo[1500];// buffer for lowpan
+    static bool lock=0;
     while (1) {
         sys_arch_sem_wait(&rx_ready_sem, 0);
         p = _eth_arch_low_level_input(netif);        
         if (p != NULL) {
-            static uint8_t bufpo[1500];// = (uint8_t *)p->payload;
-            memcpy(bufpo,p->payload,p->len);
-            uint16_t type = ((bufpo[12]<<8)&0xff00)|bufpo[13];
-            uint16_t len=p->len;
-            //printf("rec type %d\n",type);
-            bool to_nat = ( type==0x800 && (bufpo[23]==17 || bufpo[23]==6) )? true : false; // if IPv4 and (UDP or TCP)
-            if(nat64_convert_4to6(bufpo,&len)==0){   //if zero, packet is not changed and is not to nat
+            if( !nat64_check(p) ){
+            	//printf("not to nat len is %d\n",p->len);
             	if (netif->input(p, netif) != ERR_OK) {
 					pbuf_free(p);
 					p = NULL;
 				}
             }
             else{
-            	//else it is converted to IPv6 with NAT table and can be sent to lowpan
-            	//printf("rec frame type %02x%02x %d.%d.%d.%d\n",bufpo[12],bufpo[13] ,bufpo[26],bufpo[27],bufpo[28],bufpo[29]);
+            	uint16_t len=p->len;		//get data and len
+            	memcpy(bufpo,p->payload,p->len);
+            	pbuf_free(p);				//free lwip buffer
+            	p = NULL;
+            	nat64_convert_4to6(bufpo,&len);	//convert
             	if(eth_device_driver.phy_rx_cb){
-            		/*for(uint16_t i=0;i<len;i++){
-            			printf("%d:%02x ",i,bufpo[i]);
-            		}*/
-            		//printf("\ncalled phy rx cb with len %d\n",len);
+            		printf("send len %d\n",len);	//and send
             		eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
             	}
-            	pbuf_free(p);
-            	p = NULL;
             }
         }
     }
@@ -787,7 +778,7 @@ err_t eth_arch_enetif_init(struct netif *netif)
     sys_mutex_new(&tx_lock_mutex);
 
     /* task */
-    sys_thread_new("_eth_arch_rx_task", _eth_arch_rx_task, netif, DEFAULT_THREAD_STACKSIZE, RECV_TASK_PRI);
+    sys_thread_new("_eth_arch_rx_task", _eth_arch_rx_task, netif, 1024, RECV_TASK_PRI);
     sys_thread_new("_eth_arch_phy_task", _eth_arch_phy_task, netif, DEFAULT_THREAD_STACKSIZE, PHY_TASK_PRI);
 
     /* initialize the hardware */

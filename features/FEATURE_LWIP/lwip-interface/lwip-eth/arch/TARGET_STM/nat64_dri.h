@@ -10,6 +10,7 @@
 
 #include "mbed_interface.h"
 #include "ip4_addr.h"
+#include "pbuf.h"
 
 #define NAT64_LIST_SIZE 10
 #define START_PORT 51000
@@ -60,7 +61,7 @@ typedef struct{
  *
  */
 
-
+uint8_t nat64_check(struct pbuf *p);
 uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len);
 uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_addr_t src);
 uint16_t nat64_create_row(uint32_t ipv4, uint8_t *ipv6, uint16_t portd4, uint16_t port6,uint8_t type);
