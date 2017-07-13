@@ -225,7 +225,16 @@ static void _eth_arch_low_level_init(struct netif *netif)
 }
 
 #if defined(USE_NAT64)
-
+/*
+ * this function is called by stm32_tun_phy_tx, it should
+ * - check packet integrity
+ * - convert it from IPv6 to IPv4
+ * - create NAT64 row in table
+ * - create pbuf stucture that is compatible with lwip
+ * - build packet to pbuf structure
+ * - send it to lwip with original lwip function _eth_arch_netif_output_ipv4 (which should also make ARP requests etc.)
+ * - call callbacks to app with status
+ */
 static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
 {
     /*Sanity Check*/
@@ -256,17 +265,16 @@ static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
         mybuf = NULL;
     }
 
-
-   // ret = stm32_eth_arch_low_level_output(data_ptr, data_len+10);
-
-    // Release lock
-    //eth_if_unlock();
-
     return (ret == ERR_OK) ? 0 : -1;
 }
 
+
 int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,data_protocol_e data_flow)
 {
+	/*
+	 * this callback is called by backhaul api
+	 * to send data from lowpan to ethernet
+	 */
     int retval = -1;
 
     if(data_len >= ENET_HDR_LEN){
@@ -281,7 +289,9 @@ int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,
 
 static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state, uint8_t not_required)
 {
-	//printf("state control called %d\n",state);
+	/* we dont use state control
+	 * tunneling driver has not any hardware feature to be controled
+	 */
     switch(state){
         case PHY_INTERFACE_DOWN:
             break;
@@ -297,7 +307,6 @@ static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state,
             break;
 
     }
-
     (void)not_required;
 
     return 0;
@@ -305,6 +314,11 @@ static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state,
 
 static int8_t stm32_eth_phy_address_write(phy_address_type_e address_type, uint8_t *address_ptr)
 {
+	/*
+	 * this is to set MAC address
+	 * it actually does nothing - tunneling driver doesnt need MAC adress
+	 * real eth driver uses its own address
+	 */
     int8_t retval = 0;
 
     switch(address_type){
@@ -343,7 +357,7 @@ int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(ui
         eth_device_driver.phy_tx_done_cb = NULL;
         eth_interface_id = arm_net_phy_register(&eth_device_driver);
         driver_readiness_status_callback = driver_status_cb;
-
+        driver_readiness_status_callback(1,0);
         if (eth_interface_id < 0){
             printf("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
             driver_readiness_status_callback(0, eth_interface_id);
@@ -555,30 +569,31 @@ static void _eth_arch_rx_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     struct pbuf    *p;
-    static uint8_t bufpo[1500];// buffer for lowpan
+    static uint8_t bufpo[1500];		//buffer for lowpan
     static bool lock=0;
     while (1) {
         sys_arch_sem_wait(&rx_ready_sem, 0);
         p = _eth_arch_low_level_input(netif);        
         if (p != NULL) {
-            if( !nat64_check(p) ){
-            	//printf("not to nat len is %d\n",p->len);
+            if( !nat64_check(p) ){	//should it be sent to lowpan?
+            	//not to NAT64 - this is original code
             	if (netif->input(p, netif) != ERR_OK) {
 					pbuf_free(p);
 					p = NULL;
 				}
+            	//end of original code
             }
-            else{
-            	uint16_t len=p->len;		//get data and len
+            else{	//it should be sent to lowpan
+            	uint16_t len=p->len;		//get data and len from pbuf
             	memcpy(bufpo,p->payload,p->len);
-            	pbuf_free(p);				//free lwip buffer
+            	pbuf_free(p);				//free lwip pbuf
             	p = NULL;
-            	nat64_convert_4to6(bufpo,&len);	//convert
+            	nat64_convert_4to6(bufpo,&len);	//convert it
             	if(eth_device_driver.phy_rx_cb){
-            		int8_t ret;
-
+            		int8_t ret;					//and send it to lowpan
+            		//this funtion probably blocks until it buffers data so we dont have to lock local buffer
             		ret = eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
-            		if(ret != 0){
+            		if(ret != 0){				//and call callbacks to the app about send status
             			driver_readiness_status_callback(NAT64_SEND_LOWPAN_FAIL, eth_interface_id);
             		}
             		else{
