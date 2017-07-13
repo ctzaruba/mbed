@@ -95,13 +95,13 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 	return 1;
 }
 
-uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
+int8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
 	//printf("4to6 called\n");
 	//return 0;
 	//check packet len integrity
 	if(*len<42){
 		return 0;
-		printf("warn: packet too short\n");
+		//printf("warn: packet too short\n");
 	}
 	uint32_t src_ip;
 	memcpy(&src_ip,p+26,4);
@@ -191,7 +191,7 @@ uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
 	return 1;
 }
 
-uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_addr_t src){
+int8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_addr_t src){
 
 	uint16_t max_size=*len;
 	//printf("len is %d\n",max_size);
@@ -211,7 +211,6 @@ uint8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4
 	memcpy(&ipv4,&p[40],4);
 	uint16_t pseudoport = nat64_create_row(ipv4,&p[12],dest_port,src_port,p[10]);
 	if(pseudoport == 0 ){
-		printf("warn: NAT64 table is full\n");
 		return -2;	//NAT64 table is full
 	}
 	memmove(p+10,p,max_size);	//add padding for mac addrs etc
@@ -282,7 +281,7 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
 		//printf("recieved packet not to nat\n");
 		return -1;	//not to nat
 	}
-	printf("info: recieved packet to NAT type %d len %d\n",p[10],*len);
+	//printf("info: recieved packet to NAT type %d len %d\n",p[10],*len);
 	/*for(uint16_t i=0; i<*len; i++){
 		printf("%2d: %02x  ",i,p[i]);
 		if(i%4==3 && i!=0)

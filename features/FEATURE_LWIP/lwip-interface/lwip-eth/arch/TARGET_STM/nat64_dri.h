@@ -17,6 +17,12 @@
 #define STOP_PORT START_PORT+NAT64_LIST_SIZE
 #define NAT_PREFIX  {0x00,0x64,0xFF,0x9B,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}
 
+#define NAT64_SEND_LOWPAN_OK 0
+#define NAT64_SEND_LOWPAN_FAIL 1
+#define NAT64_FULL 2
+#define NAT64_SEND_ETH_OK 3
+#define NAT64_SEND_ETH_FAIL 4
+
 
 
 typedef struct{
@@ -62,7 +68,7 @@ typedef struct{
  */
 
 uint8_t nat64_check(struct pbuf *p);
-uint8_t nat64_convert_4to6(uint8_t *p, uint16_t *len);
+int8_t nat64_convert_4to6(uint8_t *p, uint16_t *len);
 uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_addr_t src);
 uint16_t nat64_create_row(uint32_t ipv4, uint8_t *ipv6, uint16_t portd4, uint16_t port6,uint8_t type);
 void nat64_print_table();

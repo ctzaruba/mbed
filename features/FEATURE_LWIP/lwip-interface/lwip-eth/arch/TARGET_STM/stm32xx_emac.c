@@ -228,31 +228,34 @@ static void _eth_arch_low_level_init(struct netif *netif)
 
 static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
 {
-	//printf("eth send called\n");
-
-
-	int ret;
-
     /*Sanity Check*/
     if (data_len > ETH_MAX_ETH_PAYLOAD) {
-        //tr_error("Packet size bigger than ETH_MAX_ETH_PAYLOAD.");
         return -1;
     }
-
-    // Get lock
-    //eth_if_lock();
     /* Setup transfer */
     ip4_addr_t dest_ip;
-    nat64_convert_6to4(data_ptr,&data_len,&dest_ip,my_netif->ip_addr);
-    struct pbuf *mybuf;
-    mybuf = pbuf_alloc(PBUF_TRANSPORT,data_len,PBUF_RAM);
-    memcpy(mybuf->payload,data_ptr,data_len);
-    mybuf->tot_len=data_len;
-    mybuf->len=data_len;
+    int8_t ret = nat64_convert_6to4(data_ptr,&data_len,&dest_ip,my_netif->ip_addr);
+    if(ret==-2){
+        driver_readiness_status_callback(NAT64_FULL, eth_interface_id);
+        return -1;
+    }else if(ret==-1){	//packet is not to NAT
+    	return -1;
+    }else{
+        struct pbuf *mybuf;
+        mybuf = pbuf_alloc(PBUF_TRANSPORT,data_len,PBUF_RAM);
+        memcpy(mybuf->payload,data_ptr,data_len);
+        mybuf->tot_len=data_len;
+        mybuf->len=data_len;
+        ret = _eth_arch_netif_output_ipv4(my_netif,mybuf,&dest_ip);
+        if(ret != ERR_OK){
+        	driver_readiness_status_callback(NAT64_SEND_ETH_FAIL, eth_interface_id);
+        }else{
+        	driver_readiness_status_callback(NAT64_SEND_ETH_OK, eth_interface_id);
+        }
+        pbuf_free(mybuf);
+        mybuf = NULL;
+    }
 
-    _eth_arch_netif_output_ipv4(my_netif,mybuf,&dest_ip);
-    pbuf_free(mybuf);
-    mybuf = NULL;
 
    // ret = stm32_eth_arch_low_level_output(data_ptr, data_len+10);
 
@@ -278,7 +281,7 @@ int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,
 
 static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state, uint8_t not_required)
 {
-	printf("state control called %d\n",state);
+	//printf("state control called %d\n",state);
     switch(state){
         case PHY_INTERFACE_DOWN:
             break;
@@ -572,8 +575,15 @@ static void _eth_arch_rx_task(void *arg)
             	p = NULL;
             	nat64_convert_4to6(bufpo,&len);	//convert
             	if(eth_device_driver.phy_rx_cb){
-            		printf("send len %d\n",len);	//and send
-            		eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
+            		int8_t ret;
+
+            		ret = eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
+            		if(ret != 0){
+            			driver_readiness_status_callback(NAT64_SEND_LOWPAN_FAIL, eth_interface_id);
+            		}
+            		else{
+            			driver_readiness_status_callback(NAT64_SEND_LOWPAN_OK, eth_interface_id);
+            		}
             	}
             }
         }
