@@ -9,7 +9,114 @@
 const uint8_t nat64_prefix[] = NAT_PREFIX;
 
 NAT64row nat_list[NAT64_LIST_SIZE];
+NAT64row nat_udp_list[NAT64_LIST_SIZE];
+NAT64row nat_tcp_list[NAT64_LIST_SIZE];
 uint16_t nat64_index=0;
+
+NAT64row nat_tcp_list[NAT64_LIST_SIZE];
+
+void nat64_init_tcp_table(){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        nat_tcp_list[i].pseudoport=NAT64_TCP_PORT_START+i;
+    }
+}
+
+void nat64_tcp_del(uint16_t index){
+    if(index >= NAT64_LIST_SIZE)
+        return;
+    nat_tcp_list[index].in_use = 0;
+}
+
+void nat64_feed(uint32_t feed){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        if(nat_tcp_list[i].in_use){
+            nat_tcp_list[i].timeout+=feed;
+            if(nat_tcp_list[i].timeout>NAT64_TIMEOUT){
+                printf("tcp timeout exceeded for row %d\n",i);
+                nat64_tcp_del(i);
+            }
+        }
+        if(nat_udp_list[i].in_use){
+			nat_udp_list[i].timeout+=feed;
+			if(nat_udp_list[i].timeout>NAT64_TIMEOUT){
+				printf("udp timeout exceeded for row %d\n",i);
+				nat64_udp_del(i);
+			}
+		}
+    }
+}
+
+uint16_t nat64_tcp_add(uint32_t ipv4,uint16_t port4,uint16_t port6, uint8_t *ipv6){
+    uint16_t free_index=0;
+    while(nat_tcp_list[free_index].in_use == 1 && free_index < NAT64_LIST_SIZE){
+        free_index++;
+    }
+    if(free_index == NAT64_LIST_SIZE){
+        printf("nat table is full\n");
+        return 0;
+    }
+    nat_tcp_list[free_index].ipv4=ipv4;
+    nat_tcp_list[free_index].port4=port4;
+    nat_tcp_list[free_index].port6=port6;
+    memcpy(nat_tcp_list[free_index].ipv6,ipv6,16);
+    nat_tcp_list[free_index].in_use = 1;
+    nat_tcp_list[free_index].timeout = 0;
+    return nat_tcp_list[free_index].pseudoport;
+}
+
+uint16_t nat64_tcp_find_or_add(uint32_t ipv4,uint16_t port4,uint16_t port6, uint8_t *ipv6){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        if(nat_tcp_list[i].in_use)
+            if(nat_tcp_list[i].port6 == port6)
+                if(nat_tcp_list[i].port4 == port4)
+                    if(nat_tcp_list[i].ipv4 == ipv4)
+                        if(memcmp(ipv6,nat_tcp_list[i].ipv6,16)==0){
+                        	ipv6,nat_tcp_list[i].timeout=0;
+                            return nat_tcp_list[i].pseudoport;
+                        }
+
+
+    }
+    return nat64_tcp_add(ipv4,port4,port6,ipv6);
+}
+
+NAT64row* nat64_tcp_find(uint32_t ipv4,uint16_t port4,uint16_t pseudoport){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        if(nat_tcp_list[i].in_use)
+            if(nat_tcp_list[i].pseudoport == pseudoport)
+                if(nat_tcp_list[i].port4 == port4)
+                    if(nat_tcp_list[i].ipv4 == ipv4){
+                    	nat_tcp_list[i].timeout=0;
+                    	return &nat_tcp_list[i];
+                    }
+
+
+    }
+    return NULL;
+}
+
+uint16_t nat64_tcp_check(uint32_t ipv4,uint16_t port4,uint16_t pseudoport){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        if(nat_tcp_list[i].in_use)
+            if(nat_tcp_list[i].pseudoport == pseudoport)
+                if(nat_tcp_list[i].port4 == port4)
+                    if(nat_tcp_list[i].ipv4 == ipv4)
+                        return 1;
+    }
+    return 0;
+}
+
+void nat64_print_tcp_table(){
+	printf("tcp nat table\n");
+    uint16_t j=0;
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++ ){
+        if(nat_tcp_list[i].in_use){
+            printf("row %d pseudoport %d port4 %d port6 %d timeout %d\n",j,nat_tcp_list[i].pseudoport,nat_tcp_list[i].port4,nat_tcp_list[i].port6,nat_tcp_list[i].timeout);
+            j++;
+        }
+    }
+    return;
+}
 
 /*
  * nat64_convert_4to6_tcp converts packet from IPv4 to IPv6 with tcp payload
@@ -71,6 +178,19 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
 	return 1;
 }
 
+NAT64row *nat64_udp_find(uint32_t ipv4,uint16_t port4,uint16_t pseudoport){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        if(nat_udp_list[i].in_use)
+            if(nat_udp_list[i].pseudoport == pseudoport)
+                if(nat_udp_list[i].port4 == port4)
+                    if(nat_udp_list[i].ipv4 == ipv4)
+                    	return &nat_udp_list[i];
+
+
+    }
+
+    return NULL;
+}
 
 /*
  * nat64_convert_4to6 converts packet from IPv4 to IPv6 with tcp or udp payload
@@ -79,7 +199,7 @@ uint8_t nat64_convert_4to6_tcp(NAT64row *myrow,uint8_t *p, uint16_t *len){
  * - in case row is not found, it returns 0
  * - in case row is found it calls nat64_convert_4to6_tcp to convert tcp or converts udp datagram
  */
-int8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
+int8_t nat64_convert_4to6(NAT64row *myrow,uint8_t *p, uint16_t *len){
 	//check packet len integrity
 	if(*len<42){	//todo check len with len in IP len payload
 		return 0;
@@ -89,18 +209,19 @@ int8_t nat64_convert_4to6(uint8_t *p, uint16_t *len){
 	uint8_t type=p[23];
 	uint16_t dest_port=(p[36]<<8)|p[37];
 	uint16_t source_port=(p[34]<<8)|p[35];
-	NAT64row *myrow=NULL;
-	for(uint8_t i=0; i< nat64_index; i++){
-		if( dest_port==nat_list[i].pseudoport && nat_list[i].port4==source_port && type==nat_list[i].type){//nat_list[i].ipv4==src_ip &&	//if pseudoport, port and type marches
-			myrow=&nat_list[i];	//set pointer to matched row
-		}
+	//NAT64row *myrow;
+	if(type == 17){
+
+		//myrow=nat64_udp_find(src_ip,source_port,dest_port);
+	}
+	if(type == 6){
+		//myrow=nat64_tcp_find(src_ip,source_port,dest_port);
+		return nat64_convert_4to6_tcp(myrow,p,len);
 	}
 	if(myrow==NULL){	//packet didnt matched
 		return 0;
 	}
-	if(myrow->type == 6){
-		return nat64_convert_4to6_tcp(myrow,p,len);
-	}
+
 	//todo separete UDP to other function as tcp
 	uint8_t buff[200]={0};
 	memcpy(buff,p,14);		//fill ethernet frame
@@ -169,7 +290,7 @@ int8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_
 	uint16_t dest_port=(p[46]<<8)|p[47];
 	uint32_t ipv4;
 	memcpy(&ipv4,&p[40],4);
-	uint16_t pseudoport = nat64_create_row(ipv4,&p[12],dest_port,src_port,p[10]);
+	uint16_t pseudoport = nat64_tcp_find_or_add(ipv4,dest_port,src_port,&p[12]);
 	if(pseudoport == 0 ){
 		return -2;	//NAT64 table is full
 	}
@@ -197,25 +318,98 @@ int8_t nat64_convert_6to4_tcp(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_
 	return 0;
 }
 
+void nat64_init_udp_table(){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        nat_udp_list[i].pseudoport=NAT64_UDP_PORT_START+i;
+    }
+}
+
+uint16_t nat64_udp_check(uint32_t ipv4,uint16_t port4,uint16_t pseudoport){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        if(nat_udp_list[i].in_use)
+            if(nat_udp_list[i].pseudoport == pseudoport)
+                if(nat_udp_list[i].port4 == port4)
+                    if(nat_udp_list[i].ipv4 == ipv4)
+                        return 1;
+
+
+    }
+
+    return 0;
+}
+
+void nat64_udp_del(uint16_t index){
+    if(index >= NAT64_LIST_SIZE)
+        return;
+    nat_udp_list[index].in_use = 0;
+}
+
+uint16_t nat64_udp_add(uint32_t ipv4,uint16_t port4,uint16_t port6, uint8_t *ipv6){
+    uint16_t free_index=0;
+    while(nat_udp_list[free_index].in_use == 1 && free_index < NAT64_LIST_SIZE){
+        free_index++;
+    }
+    if(free_index == NAT64_LIST_SIZE){
+        printf("nat table is full\n");
+        return 0;
+    }
+    nat_udp_list[free_index].ipv4=ipv4;
+    nat_udp_list[free_index].port4=port4;
+    nat_udp_list[free_index].port6=port6;
+    memcpy(nat_udp_list[free_index].ipv6,ipv6,16);
+    nat_udp_list[free_index].in_use = 1;
+    nat_udp_list[free_index].timeout = 0;
+    return nat_udp_list[free_index].pseudoport;
+}
+
+uint16_t nat64_udp_find_or_add(uint32_t ipv4,uint16_t port4,uint16_t port6, uint8_t *ipv6){
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++){
+        if(nat_udp_list[i].in_use)
+            if(nat_udp_list[i].port6 == port6)
+                if(nat_udp_list[i].port4 == port4)
+                    if(nat_udp_list[i].ipv4 == ipv4)
+                        if(memcmp(ipv6,nat_udp_list[i].ipv6,16)==0)
+                            return nat_udp_list[i].pseudoport;
+
+
+    }
+
+    return nat64_udp_add(ipv4,port4,port6,ipv6);
+}
+
+void nat64_print_udp_table(){
+    uint16_t j=0;
+    for(uint16_t i=0; i<NAT64_LIST_SIZE; i++ ){
+        if(nat_udp_list[i].in_use){
+            printf("row %d pseudoport %d port4 %d port6 %d\n",j,nat_udp_list[i].pseudoport,nat_udp_list[i].port4,nat_udp_list[i].port6);
+            j++;
+        }
+    }
+    return;
+}
+
 /*
  * nat64_check checks if packet stored in pbuf should be sent to NAT64
  * it compares ports and IPv4 src address with NAT table
  */
 
-uint8_t nat64_check(struct pbuf *p){
+NAT64row *nat64_check(struct pbuf *p){
 	uint32_t src_ip;
 	uint8_t *po = (uint8_t*)p->payload;
 	memcpy(&src_ip,po+26,4);
 	uint8_t type=po[23];
 	uint16_t dest_port=(po[36]<<8)|po[37];
 	uint16_t source_port=(po[34]<<8)|po[35];
-	for(uint8_t i=0; i< nat64_index; i++){
-		if( dest_port==nat_list[i].pseudoport && nat_list[i].port4==source_port && type==nat_list[i].type){//nat_list[i].ipv4==src_ip &&	//if pseudoport, port and type marches
-			return 1;
-		}
+	if(type == 17){
+		return nat64_udp_find(src_ip,source_port,dest_port);
 	}
-	return 0;
+	if(type == 6){
+		return nat64_tcp_find(src_ip,source_port,dest_port);
+	}
+	return NULL;
 }
+
+
 
 /*
  * nat64_convert_6to4 should convert IPv6 packet to IPv4 (udp, for tcp nat64_convert_6to4_tcp is called)
@@ -225,6 +419,8 @@ uint8_t nat64_check(struct pbuf *p){
  */
 
 uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_addr_t src){
+	//nat64_print_udp_table();
+	//nat64_print_tcp_table();
 	uint8_t is_nat=1;
 	for(uint8_t i=0; i< sizeof(nat64_prefix);i++){
 		if(nat64_prefix[i] != p[28+i])	//check if dest addr is NAT64-prefixed
@@ -247,7 +443,7 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
 	memcpy(&dest_ip->addr,p+50,4);
 	uint16_t ports = (p[54]<<8)|p[55];
 	uint16_t portd = (p[56]<<8)|p[57];
-	uint16_t pseudoport = nat64_create_row(ipv4,&p[22],portd,ports,p[20]);
+	uint16_t pseudoport = nat64_udp_find_or_add(ipv4,portd,ports,&p[22]);
 	if(pseudoport == 0 ){
 		return -2;	//NAT64 table is full
 	}
@@ -273,7 +469,7 @@ uint8_t nat64_convert_6to4(uint8_t *p, uint16_t *len,ip4_addr_t *dest_ip,ip4_add
  * in case table is full, it returns 0
  * othervise it returns pseudoport number, which should be unique on the border router
  */
-
+/*
 uint16_t nat64_create_row(uint32_t ipv4, uint8_t *ipv6, uint16_t portd4, uint16_t port6,uint8_t type){
 	//check if row exist
 	for(uint8_t i=0; i<NAT64_LIST_SIZE;i++){

@@ -366,6 +366,8 @@ int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(ui
         eth_driver_enabled = 1;
     }
     //driver_readiness_status_callback(true, eth_interface_id);
+    nat64_init_udp_table();
+    nat64_init_tcp_table();
     return eth_interface_id;
 
 /*
@@ -575,7 +577,8 @@ static void _eth_arch_rx_task(void *arg)
         sys_arch_sem_wait(&rx_ready_sem, 0);
         p = _eth_arch_low_level_input(netif);        
         if (p != NULL) {
-            if( !nat64_check(p) ){	//should it be sent to lowpan?
+        	NAT64row *row = nat64_check(p);
+            if( row==NULL ){	//should it be sent to lowpan?
             	//not to NAT64 - this is original code
             	if (netif->input(p, netif) != ERR_OK) {
 					pbuf_free(p);
@@ -588,7 +591,7 @@ static void _eth_arch_rx_task(void *arg)
             	memcpy(bufpo,p->payload,p->len);
             	pbuf_free(p);				//free lwip pbuf
             	p = NULL;
-            	nat64_convert_4to6(bufpo,&len);	//convert it
+            	nat64_convert_4to6(row,bufpo,&len);	//convert it
             	if(eth_device_driver.phy_rx_cb){
             		int8_t ret;					//and send it to lowpan
             		//this funtion probably blocks until it buffers data so we dont have to lock local buffer
