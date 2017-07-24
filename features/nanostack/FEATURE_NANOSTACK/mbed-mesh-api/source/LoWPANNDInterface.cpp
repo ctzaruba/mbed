@@ -9,37 +9,40 @@
 
 nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
 {
-    return MeshInterfaceNanostack::initialize(phy);
+
+	nsapi_error_t rc= MeshInterfaceNanostack::initialize(phy);
+    nanostack_lock();
+   if (register_phy() < 0) {
+	   nanostack_unlock();
+	   return NSAPI_ERROR_DEVICE_ERROR;
+   }
+
+   // After the RF is up, we can seed the random from it.
+   randLIB_seed_random();
+
+   mesh_error_t status = init();
+   if (status != MESH_ERROR_NONE) {
+	   nanostack_unlock();
+	   return map_mesh_error(status);
+   }
+
+   status = mesh_connect();
+   if (status != MESH_ERROR_NONE) {
+	   nanostack_unlock();
+	   return map_mesh_error(status);
+   }
+
+   // Release mutex before blocking
+   nanostack_unlock();
+   return rc;
 }
 
 int LoWPANNDInterface::connect()
 {
-    nanostack_lock();
 
-    if (register_phy() < 0) {
-        nanostack_unlock();
-        return NSAPI_ERROR_DEVICE_ERROR;
-    }
 
-    // After the RF is up, we can seed the random from it.
-    randLIB_seed_random();
-
-    mesh_error_t status = init();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
-
-    status = mesh_connect();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
-
-    // Release mutex before blocking
-    nanostack_unlock();
-
-    int32_t count = connect_semaphore.wait(30000);
+    int32_t count = connect_semaphore.wait(10000);
+    //connect_semaphore.release();
 
     if (count <= 0) {
         return NSAPI_ERROR_DHCP_FAILURE; // sort of...

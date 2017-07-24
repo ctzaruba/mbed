@@ -505,7 +505,7 @@ void nat64_print_table(){
 	}
 }
 
-
+*/
 
 
 
