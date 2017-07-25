@@ -177,7 +177,7 @@ void nd_tasklet_parse_network_event(arm_event_s *event)
         case ARM_NWK_BOOTSTRAP_READY:
             /* Network is ready and node is connected to Access Point */
             if (tasklet_data_ptr->tasklet_state != TASKLET_STATE_BOOTSTRAP_READY) {
-                printf("info: 6LoWPAN ND bootstrap ready\n");
+               // printf("info: 6LoWPAN ND bootstrap ready\n");
                 tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_READY;
                 nd_tasklet_trace_bootstrap_info();
                 nd_tasklet_network_state_changed(MESH_CONNECTED);
