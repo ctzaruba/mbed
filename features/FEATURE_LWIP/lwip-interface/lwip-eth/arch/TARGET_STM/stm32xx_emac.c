@@ -10,6 +10,7 @@
 #include "eth_arch.h"
 #include "nat64_dri.h"
 #define ENET_HDR_LEN                  (14)
+#define USE_DMA_HEAP 0
 
 #define USE_PHY_LAN8742 1
 
@@ -41,7 +42,7 @@ static void (*driver_readiness_status_callback)(uint8_t, int8_t) = 0;
 
 #if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
     #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
-#endif 
+#endif
 
 // this is defined in stm32f4xx_hal_eth.c too
 #ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
@@ -50,6 +51,14 @@ static void (*driver_readiness_status_callback)(uint8_t, int8_t) = 0;
 
 ETH_HandleTypeDef EthHandle;
 
+
+#if defined(USE_DMA_HEAP)
+//allocate pointers in .bss 
+ETH_DMADescTypeDef* DMARxDscrTab;
+ETH_DMADescTypeDef* DMATxDscrTab;
+uint8_t** Rx_Buff;
+uint8_t** Tx_Buff;
+#else
 #if defined (__ICCARM__)   /*!< IAR Compiler */
   #pragma data_alignment=4
 #endif
@@ -68,7 +77,8 @@ __ALIGN_BEGIN uint8_t Rx_Buff[ETH_RXBUFNB][ETH_RX_BUF_SIZE] __ALIGN_END; /* Ethe
 #if defined (__ICCARM__)   /*!< IAR Compiler */
   #pragma data_alignment=4
 #endif
-__ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END; /* Ethernet Transmit Buffer */
+__ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END={{0x01}}; /* Ethernet Transmit Buffer */
+#endif
 
 static sys_sem_t rx_ready_sem;    /* receive ready semaphore */
 static sys_mutex_t tx_lock_mutex;
@@ -152,9 +162,46 @@ static void _eth_arch_low_level_init(struct netif *netif)
     HAL_StatusTypeDef hal_eth_init_status = HAL_ETH_Init(&EthHandle);
 
     /* Initialize Tx Descriptors list: Chain Mode */
+    #if defined(USE_DMA_HEAP)
+    uint8_t* tempTX;
+    Tx_Buff = malloc(ETH_TXBUFNB * sizeof(uint8_t*));
+    tempTX = malloc(ETH_TXBUFNB * ETH_TX_BUF_SIZE);
+    if(tempTX ==0 || Tx_Buff==0){
+        printf("error allocate TX buf - is .bss in CCM?\n");
+        return;
+    }
+    for (int i = 0; i < ETH_TXBUFNB; i++) {
+      Tx_Buff[i] = tempTX + (i * ETH_TX_BUF_SIZE);
+    }
+    DMATxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_TXBUFNB*sizeof(ETH_DMADescTypeDef));
+    if(DMATxDscrTab==0){
+        printf("TX DMA malloc failed - is .bss in CCM?\n");
+        return;
+    }
+    #endif
+
     HAL_ETH_DMATxDescListInit(&EthHandle, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
 
     /* Initialize Rx Descriptors list: Chain Mode  */
+    #if defined(USE_DMA_HEAP)
+    uint8_t* tempRX;
+    Rx_Buff = malloc(ETH_RXBUFNB * sizeof(uint8_t*));   //malloc pointers to buffers
+    tempRX = malloc(ETH_RXBUFNB * ETH_RX_BUF_SIZE);     //malloc buffers
+    if(tempRX == 0 || Rx_Buff==0){     //check buffers
+        printf("error allocate RX buf - is .bss in CCM?\n");
+        return;
+    }
+    //fill pointers
+    for (int i = 0; i < ETH_RXBUFNB; i++) {
+      Rx_Buff[i] = tempRX + (i * ETH_RX_BUF_SIZE);
+    }
+    //malloc DMA description table
+    DMARxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_RXBUFNB*sizeof(ETH_DMADescTypeDef));
+    if(DMARxDscrTab==0){     //check it
+        printf("RX DMA malloc failed - is .bss in CCM?\n");
+        return;
+    }
+    #endif
     HAL_ETH_DMARxDescListInit(&EthHandle, DMARxDscrTab, &Rx_Buff[0][0], ETH_RXBUFNB);
 
  #if LWIP_ARP || LWIP_ETHERNET
@@ -181,7 +228,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
 
     /**** Configure PHY to generate an interrupt when Eth Link state changes ****/
     /* Read Register Configuration */
-#if defined(USE_PHY_DP83848)    
+#if defined(USE_PHY_DP83848)
     HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MICR, &regvalue);
 
     regvalue |= (PHY_MICR_INT_EN | PHY_MICR_INT_OE);
@@ -205,19 +252,19 @@ static void _eth_arch_low_level_init(struct netif *netif)
     NOTE:
     Its not necessary to enable interrupts in PHY_IMR register here,
     if you don't need LINK_DOWN interrupt.
-    
+
     PROBLEM:
     LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
     but if you need to check if LINK is UP again (cable is reconnected),
-    LINK_DOWN interrupt is of course not generated so it's useles in this case. 
-    
+    LINK_DOWN interrupt is of course not generated so it's useles in this case.
+
     SOLUTION:
-    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS  
+    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
     */
-    
+
     /*
     HAL_ETH_ReadPHYRegister(&EthHandle, PHY_IMR, &regvalue);
-    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);     
+    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);
     HAL_ETH_WritePHYRegister(&EthHandle, PHY_IMR, regvalue);
     */
 #endif // defined(USE_PHY_LAN8742)
@@ -357,7 +404,7 @@ int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(ui
         eth_device_driver.phy_tx_done_cb = NULL;
         eth_interface_id = arm_net_phy_register(&eth_device_driver);
         driver_readiness_status_callback = driver_status_cb;
-        driver_readiness_status_callback(1,0);
+        
         if (eth_interface_id < 0){
             printf("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
             driver_readiness_status_callback(0, eth_interface_id);
@@ -575,7 +622,7 @@ static void _eth_arch_rx_task(void *arg)
     static bool lock=0;
     while (1) {
         sys_arch_sem_wait(&rx_ready_sem, 0);
-        p = _eth_arch_low_level_input(netif);        
+        p = _eth_arch_low_level_input(netif);
         if (p != NULL) {
         	NAT64row *row = nat64_check(p);
             if( row==NULL ){	//should it be sent to lowpan?
@@ -617,7 +664,7 @@ static void _eth_arch_phy_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     uint32_t phy_status = 0;
-    
+
     uint32_t reg;
 
     uint32_t tickstart = 0U;
@@ -639,7 +686,7 @@ static void _eth_arch_phy_task(void *arg)
         	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
         }
 	}
-    
+
 	/*
      * If HAL_ETH_Init is called and link is not up
      * function ends with timeout and Autonegotiation is not enabled
@@ -683,7 +730,7 @@ static void _eth_arch_phy_task(void *arg)
             } else if (!(reg & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
                 tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
-            
+
             phy_status = reg;
         }
 		#endif // defined(USE_PHY_DP83848)
@@ -698,7 +745,7 @@ static void _eth_arch_phy_task(void *arg)
 		SOLUTION:
 		LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
 		*/
-        
+
        /* Read Basic Status Register  */
        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
         	/* bit PHY_LINKED_STATUS is ON but during previous check it was OFF */
@@ -711,7 +758,7 @@ static void _eth_arch_phy_task(void *arg)
         	{
         		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
             }
-            
+
             phy_status = reg;
         }
 		#endif /* defined(USE_PHY_LAN8742) */
