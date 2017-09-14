@@ -222,7 +222,7 @@
 
 	// BCR bits
 	#define PHY_RESET                       ((uint16_t)1<<15)  // PHY Reset
-	#define PHY_LOOPBACK                    ((uint16_t)1<<15)  // Select loop-back mode
+	#define PHY_LOOPBACK                    ((uint16_t)1<<14)  // Select loop-back mode
 	#define PHY_AUTONEGOTIATION             ((uint16_t)1<<12)  // Enable auto-negotiation function
 	#define PHY_POWERDOWN                   ((uint16_t)1<<11)  // Select the power down mode
 	#define PHY_ISOLATE                     ((uint16_t)1<<10)  // Isolate PHY from MII

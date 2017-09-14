@@ -54,8 +54,8 @@ typedef enum {
     UART_8 = (int)UART8_BASE
 } UARTName;
 
-#define STDIO_UART_TX  PC_10
-#define STDIO_UART_RX  PC_11
+#define STDIO_UART_TX  PC_10 // Y00
+#define STDIO_UART_RX  PC_11 // Y01
 #define STDIO_UART     UART_4
 
 typedef enum {
