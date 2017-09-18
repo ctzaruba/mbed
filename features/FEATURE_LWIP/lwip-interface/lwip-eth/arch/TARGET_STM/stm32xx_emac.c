@@ -46,7 +46,7 @@ static void (*driver_readiness_status_callback)(uint8_t, int8_t) = 0;
 
 // this is defined in stm32f4xx_hal_eth.c too
 #ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
-#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)1000U)
+#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)5000U)
 #endif
 
 ETH_HandleTypeDef EthHandle;
@@ -82,6 +82,11 @@ __ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END={{0x01}}
 
 static sys_sem_t rx_ready_sem;    /* receive ready semaphore */
 static sys_mutex_t tx_lock_mutex;
+
+// by Byzance
+static bool _autonego_enabled();
+static bool _perform_autonego();
+static bool _link_up();
 
 /* function */
 static void _eth_arch_rx_task(void *arg);
@@ -138,8 +143,19 @@ static void _eth_arch_low_level_init(struct netif *netif)
     /* Init ETH */
     uint8_t MACAddr[6];
     EthHandle.Instance = ETH;
-    EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
-    EthHandle.Init.Speed = ETH_SPEED_100M;
+
+    /*
+     * If autonego is enabled and init function passes without connected cable
+     * autonego is never enabled. So it's not reliable.
+     * Plus constructor is blocking and waits few seconds for cable to connect,
+     * which is not appropriate.
+     *
+     * Its better to disable autonego in init and keep speed on 10M.
+     *
+     * Autonego can be enabled later and speed can be increased.
+     */
+    EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_DISABLE;
+    EthHandle.Init.Speed = ETH_SPEED_10M;
     EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     EthHandle.Init.PhyAddress = ETH_ARCH_PHY_ADDRESS;
 
@@ -159,7 +175,29 @@ static void _eth_arch_low_level_init(struct netif *netif)
     EthHandle.Init.RxMode = ETH_RXINTERRUPT_MODE;
     EthHandle.Init.ChecksumMode = ETH_CHECKSUM_BY_HARDWARE;
     EthHandle.Init.MediaInterface = ETH_MEDIA_INTERFACE_RMII;
-    HAL_StatusTypeDef hal_eth_init_status = HAL_ETH_Init(&EthHandle);
+
+    HAL_StatusTypeDef rc;
+
+    rc = HAL_ETH_Init(&EthHandle);
+
+    /*
+    switch(rc){
+    case HAL_OK:
+    	printf("===== init status = OK\n");
+    	break;
+    case HAL_ERROR:
+    	printf("===== init status = ERROR\n");
+    	break;
+    case HAL_BUSY:
+    	printf("===== init status = BUSY\n");
+    	break;
+    case HAL_TIMEOUT:
+    	printf("===== init status = TIMEOUT\n");
+    	break;
+    default:
+    	printf("===== init status = ?????\n");
+    }
+    */
 
     /* Initialize Tx Descriptors list: Chain Mode */
     #if defined(USE_DMA_HEAP)
@@ -655,6 +693,120 @@ static void _eth_arch_rx_task(void *arg)
     }
 }
 
+/*
+ * return 0 - not enabled
+ * return 1 - enabled
+ */
+static bool _autonego_enabled(){
+
+    uint32_t reg = 0;
+
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
+
+		//printf("_autonego_enabled: BCR = 0x%08X\n", reg);
+
+		// Autonegotiation enabled
+    	if((reg&PHY_AUTONEGOTIATION)==PHY_AUTONEGOTIATION) {
+
+    		//printf("_autonego_enabled: autonego is enabled\n");
+
+    		return true;
+
+    	} else {
+
+    		//printf("_autonego_enabled: autonego is disabled\n");
+
+    		return false;
+    	}
+    }
+
+	//printf("_autonego_enabled: autonego check error\n");
+
+	return false;
+}
+
+/*
+ * return 0 - not enabled (timeout)
+ * return 1 - enabled
+ */
+static bool _perform_autonego(){
+
+	uint32_t tickstart = 0U;
+    uint32_t reg = 0;
+
+    if(!_autonego_enabled()){
+		printf("_perform_autonego: enabling autonego register\n");
+
+		/* Enable Autonegotiation function */
+		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
+
+		printf("_perform_autonego: autonego register enabled\n");
+    } else {
+
+    	printf("_perform_autonego: already enabled\n");
+
+    	// todo: maybe restart
+    }
+
+	/*
+	 * Wait for autonegotiation is completed - or timeout
+	 */
+	tickstart = HAL_GetTick();
+
+	do {
+
+		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
+
+		/* Check for the Timeout */
+		if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED){
+
+			printf("_perform_autonego: BSR = 0x%08X\n", reg);
+
+			printf("_perform_autonego: autonego perform timeout\n");
+
+			return 0;
+		}
+
+		wait_ms(10);
+
+	} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
+
+	printf("_perform_autonego: autonego completed OK\n");
+
+	return 1;
+}
+
+static bool _link_up(){
+
+    uint32_t reg = 0;
+
+#if defined(USE_PHY_DP83848)
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg) == HAL_OK) {
+#elif defined(USE_PHY_LAN8742)
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
+#endif
+
+		//printf("_link_up: BSR = 0x%08X\n", reg);
+
+		/* bit PHY_LINKED_STATUS is ON */
+		if ((reg & PHY_LINKED_STATUS)==PHY_LINKED_STATUS) {
+
+			//printf("_link_up: link is up\n");
+			return true;
+
+		} else {
+
+			//printf("_link_up: link is down\n");
+			return false;
+		}
+
+	}
+
+	printf("_link_up: determine error\n");
+
+	return false;
+}
+
 /**
  * This task checks phy link status and updates net status
  *
@@ -663,105 +815,145 @@ static void _eth_arch_rx_task(void *arg)
 static void _eth_arch_phy_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
-    uint32_t phy_status = 0;
 
-    uint32_t reg;
+    int	link_previous = -1;
 
-    uint32_t tickstart = 0U;
-
-    /*
-     * check Basic Status Register
-     * and call netif_set_link_up/down function
-     * for the first time
-     */
-    if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
-    	/* bit PHY_LINKED_STATUS is ON */
-        if ((reg & PHY_LINKED_STATUS))
-        {
-        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        }
-        /* bit PHY_LINKED_STATUS is OFF */
-        else
-        {
-        	tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-        }
-	}
-
-	/*
-     * If HAL_ETH_Init is called and link is not up
-     * function ends with timeout and Autonegotiation is not enabled
-     *
-     * now it's time to enable auto negotiation
-     */
-	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
-
-		/* Autonegotiation was not enabled in STM32F4xx_hal_eth init */
-    	if((reg&PHY_AUTONEGOTIATION)==0)
-    	{
-    		/* Enable Autonegotiation function */
-    		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
-
-			/*
-			 * Wait for autonegotiation is completed - or timeout
-			 */
-			tickstart = HAL_GetTick();
-			do
-			{
-				HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
-
-				/* Check for the Timeout */
-				if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED)
-				{
-					break;
-				}
-			} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
-
-    	}
-    }
+    uint32_t phyreg = 0;
 
     while (1) {
 
-		#if defined(USE_PHY_DP83848)
-        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg) == HAL_OK) {
-        	// bit PHY_LINK_STATUS is ON now but during previous check it was OFF
-            if ((reg & PHY_LINK_STATUS) && !(phy_status & PHY_LINK_STATUS)) {
-                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-            // bit PHY_LINK_STATUS is OFF now but during previous check it was ON
-            } else if (!(reg & PHY_LINK_STATUS) && (phy_status & PHY_LINK_STATUS)) {
-                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-            }
+    	//BEGIN:
 
-            phy_status = reg;
-        }
-		#endif // defined(USE_PHY_DP83848)
+    	/*
+    	 * Check link layer change
+    	 */
+		if(_link_up()){
 
-		#if defined(USE_PHY_LAN8742)
-        /*
-		PROBLEM:
-		LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-		but if you need to check if LINK is UP again (cable is reconnected),
-		LINK_DOWN interrupt is of course not generated so it's useles in this case.
+			// link was down and now is up
+			if(link_previous == 0){
 
-		SOLUTION:
-		LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
-		*/
+				//printf("_loop: link changed to UP\n");
 
-       /* Read Basic Status Register  */
-       if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
-        	/* bit PHY_LINKED_STATUS is ON but during previous check it was OFF */
-        	if ((reg & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS))
-        	{
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-        	}
-        	/* bit PHY_LINK_STATUS is OFF but during previous check it was ON */
-        	else if (!(reg & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS))
-        	{
-        		tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-            }
+//#define BYZANCE_DO_AUTONEGO
 
-            phy_status = reg;
-        }
-		#endif /* defined(USE_PHY_LAN8742) */
+
+#ifdef BYZANCE_DO_AUTONEGO
+				/*
+				 * AUTONEGO ADVERTISEMENT
+				 */
+				// write autonego advertisement support
+				if((HAL_ETH_WritePHYRegister(&EthHandle, 4, 0x01A1)) != HAL_OK) {
+					printf("_loop: advertisement err\n");
+					goto BEGIN;
+				}
+
+				// read it back
+				if((HAL_ETH_ReadPHYRegister(&EthHandle, 4, &phyreg)) != HAL_OK) {
+					printf("_loop: advertisement err\n");
+					goto BEGIN;
+				}
+
+				printf("_loop: ANAR=0x%02X\n", phyreg);
+
+
+				/*
+				 * START AUTONEGO AND WAIT UNTIL DONE
+				 */
+				if(!_perform_autonego()){
+
+					printf("_loop: autonego is not performed\n");
+
+					goto BEGIN;
+
+				}
+
+				printf("_loop: autonego done!!!\n");
+
+				/*
+				 * READ PARTNERS AUTONEGO STATUS
+				 */
+				if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
+					printf("_loop: advertisement err\n");
+					goto BEGIN;
+				}
+
+				printf("_loop: ANPLAR=0x%02X\n", phyreg);
+
+				/*
+				 * READ FINAL AUTONEGO STATE
+				 */
+				// Read the result of the auto-negotiation
+				if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &phyreg)) != HAL_OK) {
+					printf("_loop: autonego result reading ERROR\n");
+					goto BEGIN;
+				}
+
+				printf("_loop: autonego sr = 0x%02X\n", phyreg);
+
+				// Configure the MAC with the Duplex Mode fixed by the auto-negotiation process
+				if((phyreg & PHY_DUPLEX_STATUS) != (uint32_t)RESET){
+
+					// Set Ethernet duplex mode to Full-duplex following the auto-negotiation
+					EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
+					printf("_loop: autonego result: duplex FULL\n");
+
+				} else{
+					// Set Ethernet duplex mode to Half-duplex following the auto-negotiation
+					EthHandle.Init.DuplexMode = ETH_MODE_HALFDUPLEX;
+					printf("_loop: autonego result: duplex HALF\n");
+				}
+
+				// Configure the MAC with the speed fixed by the auto-negotiation process
+				if((phyreg & PHY_SPEED_STATUS) == PHY_SPEED_STATUS) {
+
+					// Set Ethernet speed to 10M following the auto-negotiation
+					EthHandle.Init.Speed = ETH_SPEED_10M;
+					printf("_loop: autonego result: speed 10M\n");
+
+				} else{
+
+					// Set Ethernet speed to 100M following the auto-negotiation
+					EthHandle.Init.Speed = ETH_SPEED_100M;
+					printf("_loop: autonego result: speed 100M\n");
+
+				}
+
+			    //HAL_ETH_Start(&EthHandle);
+
+				 printf("_loop: start done!\n");
+#endif
+
+				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+
+			}
+
+			link_previous = 1;
+
+
+		// link is currently down
+		} else {
+
+			// link was up and now is down
+			if(link_previous == 1){
+
+				//printf("_loop: link changed to DOWN\n");
+
+				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
+			}
+
+			link_previous = 0;
+		}
+
+		/*
+		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
+	   	printf("_loop: BSR = 0x%08X\n", reg);
+
+		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg);
+   		printf("_loop: BCR = 0x%08X\n", reg);
+
+   		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg);
+   		printf("_loop: CR = 0x%08X\n", reg);
+   		*/
 
         osDelay(PHY_TASK_WAIT);
     }
