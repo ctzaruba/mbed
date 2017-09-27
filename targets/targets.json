@@ -51,6 +51,7 @@
         "mbed-trace.enable": 1,
         "debug-trace": "true",
         "nanostack.configuration":"lowpan_border_router",
+        "macros": ["USB_STM_HAL"],
         "exclude_paths": ["features/frameworks"],
         "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
@@ -61,8 +62,9 @@
         "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
-        "exclude_paths": ["rtos", "events", "features/netsocket", "features/frameworks", "features/mbedtls"],
-        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
+        "macros": ["USB_STM_HAL"],
+        "exclude_paths": ["rtos", "events", "features/netsocket", "features/frameworks", "features/mbedtls", "features/filesystem"],
+        "device_has": ["ERROR_RED", "INTERRUPTIN", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SPI", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
     "BYZANCE_BUSKITG2": {
         "inherits": ["Target"],
