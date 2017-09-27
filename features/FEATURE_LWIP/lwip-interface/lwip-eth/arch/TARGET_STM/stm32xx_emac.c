@@ -735,15 +735,15 @@ static bool _perform_autonego(){
     uint32_t reg = 0;
 
     if(!_autonego_enabled()){
-		printf("_perform_autonego: enabling autonego register\n");
+		//printf("_perform_autonego: enabling autonego register\n");
 
 		/* Enable Autonegotiation function */
 		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
 
-		printf("_perform_autonego: autonego register enabled\n");
+		//printf("_perform_autonego: autonego register enabled\n");
     } else {
 
-    	printf("_perform_autonego: already enabled\n");
+    	//printf("_perform_autonego: already enabled\n");
 
     	// todo: maybe restart
     }
@@ -760,9 +760,9 @@ static bool _perform_autonego(){
 		/* Check for the Timeout */
 		if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED){
 
-			printf("_perform_autonego: BSR = 0x%08X\n", reg);
+			//printf("_perform_autonego: BSR = 0x%08X\n", reg);
 
-			printf("_perform_autonego: autonego perform timeout\n");
+			//printf("_perform_autonego: autonego perform timeout\n");
 
 			return 0;
 		}
@@ -771,7 +771,7 @@ static bool _perform_autonego(){
 
 	} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
 
-	printf("_perform_autonego: autonego completed OK\n");
+	//printf("_perform_autonego: autonego completed OK\n");
 
 	return 1;
 }
@@ -802,7 +802,7 @@ static bool _link_up(){
 
 	}
 
-	printf("_link_up: determine error\n");
+	//printf("_link_up: determine error\n");
 
 	return false;
 }
@@ -822,7 +822,7 @@ static void _eth_arch_phy_task(void *arg)
 
     while (1) {
 
-    	//BEGIN:
+    	BEGIN:
 
     	/*
     	 * Check link layer change
@@ -834,8 +834,7 @@ static void _eth_arch_phy_task(void *arg)
 
 				//printf("_loop: link changed to UP\n");
 
-//#define BYZANCE_DO_AUTONEGO
-
+#define BYZANCE_DO_AUTONEGO
 
 #ifdef BYZANCE_DO_AUTONEGO
 				/*
@@ -843,17 +842,17 @@ static void _eth_arch_phy_task(void *arg)
 				 */
 				// write autonego advertisement support
 				if((HAL_ETH_WritePHYRegister(&EthHandle, 4, 0x01A1)) != HAL_OK) {
-					printf("_loop: advertisement err\n");
+					//printf("_loop: advertisement err\n");
 					goto BEGIN;
 				}
 
 				// read it back
 				if((HAL_ETH_ReadPHYRegister(&EthHandle, 4, &phyreg)) != HAL_OK) {
-					printf("_loop: advertisement err\n");
+					//printf("_loop: advertisement err\n");
 					goto BEGIN;
 				}
 
-				printf("_loop: ANAR=0x%02X\n", phyreg);
+				//printf("_loop: ANAR=0x%02X\n", phyreg);
 
 
 				/*
@@ -861,46 +860,46 @@ static void _eth_arch_phy_task(void *arg)
 				 */
 				if(!_perform_autonego()){
 
-					printf("_loop: autonego is not performed\n");
+					//printf("_loop: autonego is not performed\n");
 
 					goto BEGIN;
 
 				}
 
-				printf("_loop: autonego done!!!\n");
+				//printf("_loop: autonego done!!!\n");
 
 				/*
 				 * READ PARTNERS AUTONEGO STATUS
 				 */
 				if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
-					printf("_loop: advertisement err\n");
+					//printf("_loop: advertisement err\n");
 					goto BEGIN;
 				}
 
-				printf("_loop: ANPLAR=0x%02X\n", phyreg);
+				//printf("_loop: ANPLAR=0x%02X\n", phyreg);
 
 				/*
 				 * READ FINAL AUTONEGO STATE
 				 */
 				// Read the result of the auto-negotiation
 				if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &phyreg)) != HAL_OK) {
-					printf("_loop: autonego result reading ERROR\n");
+					//printf("_loop: autonego result reading ERROR\n");
 					goto BEGIN;
 				}
 
-				printf("_loop: autonego sr = 0x%02X\n", phyreg);
+				//printf("_loop: autonego sr = 0x%02X\n", phyreg);
 
 				// Configure the MAC with the Duplex Mode fixed by the auto-negotiation process
 				if((phyreg & PHY_DUPLEX_STATUS) != (uint32_t)RESET){
 
 					// Set Ethernet duplex mode to Full-duplex following the auto-negotiation
 					EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
-					printf("_loop: autonego result: duplex FULL\n");
+					//printf("_loop: autonego result: duplex FULL\n");
 
 				} else{
 					// Set Ethernet duplex mode to Half-duplex following the auto-negotiation
 					EthHandle.Init.DuplexMode = ETH_MODE_HALFDUPLEX;
-					printf("_loop: autonego result: duplex HALF\n");
+					//printf("_loop: autonego result: duplex HALF\n");
 				}
 
 				// Configure the MAC with the speed fixed by the auto-negotiation process
@@ -908,19 +907,21 @@ static void _eth_arch_phy_task(void *arg)
 
 					// Set Ethernet speed to 10M following the auto-negotiation
 					EthHandle.Init.Speed = ETH_SPEED_10M;
-					printf("_loop: autonego result: speed 10M\n");
+					//printf("_loop: autonego result: speed 10M\n");
 
 				} else{
 
 					// Set Ethernet speed to 100M following the auto-negotiation
 					EthHandle.Init.Speed = ETH_SPEED_100M;
-					printf("_loop: autonego result: speed 100M\n");
+					//printf("_loop: autonego result: speed 100M\n");
 
 				}
 
-			    //HAL_ETH_Start(&EthHandle);
+			    HAL_ETH_ConfigMAC(&EthHandle, (ETH_MACInitTypeDef *) NULL);
 
-				 printf("_loop: start done!\n");
+			    HAL_ETH_Start(&EthHandle);
+
+			    //printf("_loop: start done!\n");
 #endif
 
 				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
