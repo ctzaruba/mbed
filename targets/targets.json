@@ -63,7 +63,7 @@
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
         "macros": ["USB_STM_HAL"],
-        "collect_ignores": ["rtos", "events", "features/netsocket", "features/frameworks", "features/mbedtls", "features/filesystem"],
+        "exclude_paths": ["rtos", "events", "features/netsocket","features/frameworks", "features/mbedtls", "features/filesystem"],
         "device_has": ["ERROR_RED", "INTERRUPTIN", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SPI", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
     "BYZANCE_BUSKITG2": {

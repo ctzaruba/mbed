@@ -68,7 +68,7 @@ def cached(func):
 
 # Cumulative attributes can have values appended to them, so they
 # need to be computed differently than regular attributes
-CUMULATIVE_ATTRIBUTES = ['extra_labels', 'macros', 'device_has', 'features']
+CUMULATIVE_ATTRIBUTES = ['extra_labels', 'macros', 'device_has', 'features', 'exclude_paths']
 
 
 def get_resolution_order(json_data, target_name, order, level=0):
@@ -135,6 +135,8 @@ class Target(namedtuple("Target", "name json_data resolution_order resolution_or
         targets = json_file_to_dict(Target.__targets_json_location or
                                     Target.__targets_json_location_default)
 
+											
+									
         for extra_target in Target.__extra_target_json_files:
             for k, v in json_file_to_dict(extra_target).iteritems():
                 if k in targets:
