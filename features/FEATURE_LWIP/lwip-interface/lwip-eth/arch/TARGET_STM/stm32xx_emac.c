@@ -7,16 +7,55 @@
 #include "cmsis_os2.h"
 #include "mbed_interface.h"
 
+#include "arm_hal_phy.h"
+#include "eth_arch.h"
+#include "nat64_dri.h"
+
 // Check for LWIP having Ethernet enabled
 #if LWIP_ARP || LWIP_ETHERNET
 
 // Check for Ethernet HAL being present
 #ifdef ETH_SUCCESS
 
+#define ENET_HDR_LEN                  (14)
+#define USE_DMA_HEAP 0
+
+#define USE_PHY_LAN8742 1
+
+//#define USE_PHY_DP8384 1
+
+#if defined(USE_NAT64)
+struct netif *my_netif;
+static phy_device_driver_s eth_device_driver;
+static int8_t eth_interface_id = -1;
+static void (*driver_readiness_status_callback)(uint8_t, int8_t) = 0;
+
+#endif /* USE_NAT64 */
+
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
 #define PHY_TASK_WAIT           (200)
-#define ETH_ARCH_PHY_ADDRESS    (0x00)
+
+#if !defined(USE_PHY_DP83848) && !defined(USE_PHY_LAN8742)
+    #define USE_PHY_DP83848 (1)
+#endif
+
+#if defined(USE_PHY_LAN8742)
+    #define ETH_ARCH_PHY_ADDRESS    (0x00)
+#elif defined(USE_PHY_DP8384)
+    #define ETH_ARCH_PHY_ADDRESS    (0x01)
+#else
+    #define ETH_ARCH_PHY_ADDRESS    (0x00)
+#endif
+
+#if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
+    #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
+#endif
+
+// this is defined in stm32f4xx_hal_eth.c too
+#ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
+#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)5000U)
+#endif
 
 ETH_HandleTypeDef EthHandle;
 
@@ -42,6 +81,11 @@ __ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END; /* Ethe
 
 static sys_sem_t rx_ready_sem;    /* receive ready semaphore */
 static sys_mutex_t tx_lock_mutex;
+
+// by Byzance
+static bool _autonego_enabled();
+static bool _perform_autonego();
+static bool _link_up();
 
 /* function */
 static void _eth_arch_rx_task(void *arg);
@@ -151,8 +195,217 @@ static void _eth_arch_low_level_init(struct netif *netif)
 
     /* Enable MAC and DMA transmission and reception */
     HAL_ETH_Start(&EthHandle);
+    
+    /**** Configure PHY to generate an interrupt when Eth Link state changes ****/
+    /* Read Register Configuration */
+#if defined(USE_PHY_DP83848)
+    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MICR, &regvalue);
+
+    regvalue |= (PHY_MICR_INT_EN | PHY_MICR_INT_OE);
+
+    /* Enable Interrupts */
+    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MICR, regvalue);
+
+    /* Read Register Configuration */
+    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MISR, &regvalue);
+
+    regvalue |= PHY_MISR_LINK_INT_EN;
+
+    /* Enable Interrupt on change of link status */
+    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MISR, regvalue);
+#endif // defined(USE_PHY_DP83848)
+
+#if defined(USE_PHY_LAN8742)
+    /* Read Configuration and Enable Interrupts */
+
+    /*
+    NOTE:
+    Its not necessary to enable interrupts in PHY_IMR register here,
+    if you don't need LINK_DOWN interrupt.
+
+    PROBLEM:
+    LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
+    but if you need to check if LINK is UP again (cable is reconnected),
+    LINK_DOWN interrupt is of course not generated so it's useles in this case.
+
+    SOLUTION:
+    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
+    */
+
+    /*
+    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_IMR, &regvalue);
+    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);
+    HAL_ETH_WritePHYRegister(&EthHandle, PHY_IMR, regvalue);
+    */
+#endif // defined(USE_PHY_LAN8742)
+
 #endif
 }
+
+#if defined(USE_NAT64)
+/*
+ * this function is called by stm32_tun_phy_tx, it should
+ * - check packet integrity
+ * - convert it from IPv6 to IPv4
+ * - create NAT64 row in table
+ * - create pbuf stucture that is compatible with lwip
+ * - build packet to pbuf structure
+ * - send it to lwip with original lwip function _eth_arch_netif_output_ipv4 (which should also make ARP requests etc.)
+ * - call callbacks to app with status
+ */
+static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
+{
+    /*Sanity Check*/
+    if (data_len > ETH_MAX_ETH_PAYLOAD) {
+        return -1;
+    }
+    /* Setup transfer */
+    ip4_addr_t dest_ip;
+    int8_t ret = nat64_convert_6to4(data_ptr,&data_len,&dest_ip,my_netif->ip_addr);
+    if(ret==-2){
+        driver_readiness_status_callback(NAT64_FULL, eth_interface_id);
+        return -1;
+    }else if(ret==-1){	//packet is not to NAT
+    	return -1;
+    }else{
+        struct pbuf *mybuf;
+        mybuf = pbuf_alloc(PBUF_TRANSPORT,data_len,PBUF_RAM);
+        memcpy(mybuf->payload,data_ptr,data_len);
+        mybuf->tot_len=data_len;
+        mybuf->len=data_len;
+        ret = _eth_arch_netif_output_ipv4(my_netif,mybuf,&dest_ip);
+        if(ret != ERR_OK){
+        	driver_readiness_status_callback(NAT64_SEND_ETH_FAIL, eth_interface_id);
+        }else{
+        	driver_readiness_status_callback(NAT64_SEND_ETH_OK, eth_interface_id);
+        }
+        pbuf_free(mybuf);
+        mybuf = NULL;
+    }
+
+    return (ret == ERR_OK) ? 0 : -1;
+}
+
+
+int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,data_protocol_e data_flow)
+{
+	/*
+	 * this callback is called by backhaul api
+	 * to send data from lowpan to ethernet
+	 */
+    int retval = -1;
+
+    if(data_len >= ENET_HDR_LEN){
+        retval = stm32_eth_send(data_ptr, data_len);
+    }
+
+    (void)data_flow;
+    (void)tx_handle;
+
+   return retval;
+}
+
+static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state, uint8_t not_required)
+{
+	/* we dont use state control
+	 * tunneling driver has not any hardware feature to be controled
+	 */
+    switch(state){
+        case PHY_INTERFACE_DOWN:
+            break;
+        case PHY_INTERFACE_UP:
+            break;
+        case PHY_INTERFACE_RESET:
+            break;
+        case PHY_INTERFACE_SNIFFER_STATE:
+            /*TODO Allow promiscuous state here*/
+            break;
+        case PHY_INTERFACE_RX_ENERGY_STATE:
+            /*Just to get rid of compiler warning*/
+            break;
+
+    }
+    (void)not_required;
+
+    return 0;
+}
+
+static int8_t stm32_eth_phy_address_write(phy_address_type_e address_type, uint8_t *address_ptr)
+{
+	/*
+	 * this is to set MAC address
+	 * it actually does nothing - tunneling driver doesnt need MAC adress
+	 * real eth driver uses its own address
+	 */
+    int8_t retval = 0;
+
+    switch(address_type){
+        case PHY_MAC_48BIT:
+        	//stm32_set_mac_48bit(address_ptr); /* betzw - WAS: stm32_eth_set_address(address_ptr);
+        	                                    /* But once initialized, we cannot change MAC address in the driver!?!
+        	 	 	 	 	 	 	 	 	   */
+            break;
+        case PHY_MAC_64BIT:
+        case PHY_MAC_16BIT:
+        case PHY_MAC_PANID:
+            retval=-1;
+            break;
+    }
+
+    return retval;
+}
+
+static uint8_t eth_driver_enabled = 0;
+
+int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(uint8_t, int8_t))
+{
+    if (eth_interface_id < 0) {
+
+        eth_device_driver.PHY_MAC = mac_ptr;
+        eth_device_driver.address_write = &stm32_eth_phy_address_write;
+
+        eth_device_driver.driver_description = (const char*) "ETH";
+        eth_device_driver.link_type = PHY_LINK_TUN;
+        eth_device_driver.phy_MTU = ((uint32_t)1500U);
+        eth_device_driver.phy_header_length = 0;
+        eth_device_driver.phy_tail_length = 0;
+        eth_device_driver.state_control = &stm32_eth_phy_interface_state_control;
+        eth_device_driver.tx = &stm32_tun_phy_tx;
+        eth_device_driver.phy_rx_cb = NULL;
+        eth_device_driver.phy_tx_done_cb = NULL;
+        eth_interface_id = arm_net_phy_register(&eth_device_driver);
+        driver_readiness_status_callback = driver_status_cb;
+        
+        if (eth_interface_id < 0){
+            printf("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
+            driver_readiness_status_callback(0, eth_interface_id);
+            return eth_interface_id;
+        }
+        eth_driver_enabled = 1;
+    }
+    //driver_readiness_status_callback(true, eth_interface_id);
+    nat64_init_udp_table();
+    nat64_init_tcp_table();
+    return eth_interface_id;
+
+/*
+    if (!eth_driver_enabled) {
+    	stm32_eth_arch_low_level_init();
+#if !DEVICE_EMAC
+        stm32_eth_arch_enable_interrupts();
+#endif
+        eth_driver_enabled = 1;
+        driver_readiness_status_callback(link_currently_up, eth_interface_id);
+#ifdef MBED_CONF_RTOS_PRESENT
+        Eth_IRQ_Thread_Create();
+#endif
+        eventOS_timeout_ms(PHY_LinkStatus_Task, 500, NULL);
+    }
+    */
+}
+
+
+#endif /* USE_NAT64 */
 
 /**
  * This function should do the actual transmission of the packet. The packet is
@@ -338,17 +591,155 @@ static void _eth_arch_rx_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     struct pbuf    *p;
-
+    static uint8_t bufpo[1500];		//buffer for lowpan
+    static bool lock=0;
     while (1) {
         sys_arch_sem_wait(&rx_ready_sem, 0);
         p = _eth_arch_low_level_input(netif);
         if (p != NULL) {
-            if (netif->input(p, netif) != ERR_OK) {
-                pbuf_free(p);
-                p = NULL;
+        	NAT64row *row = nat64_check(p);
+            if( row==NULL ){	//should it be sent to lowpan?
+            	//not to NAT64 - this is original code
+            	if (netif->input(p, netif) != ERR_OK) {
+					pbuf_free(p);
+					p = NULL;
+				}
+            	//end of original code
+            }
+            else{	//it should be sent to lowpan
+            	uint16_t len=p->len;		//get data and len from pbuf
+            	memcpy(bufpo,p->payload,p->len);
+            	pbuf_free(p);				//free lwip pbuf
+            	p = NULL;
+            	nat64_convert_4to6(row,bufpo,&len);	//convert it
+            	if(eth_device_driver.phy_rx_cb){
+            		int8_t ret;					//and send it to lowpan
+            		//this funtion probably blocks until it buffers data so we dont have to lock local buffer
+            		ret = eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
+            		if(ret != 0){				//and call callbacks to the app about send status
+            			driver_readiness_status_callback(NAT64_SEND_LOWPAN_FAIL, eth_interface_id);
+            		}
+            		else{
+            			driver_readiness_status_callback(NAT64_SEND_LOWPAN_OK, eth_interface_id);
+            		}
+            	}
             }
         }
     }
+}
+
+/*
+ * return 0 - not enabled
+ * return 1 - enabled
+ */
+static bool _autonego_enabled(){
+
+    uint32_t reg = 0;
+
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
+
+		//printf("_autonego_enabled: BCR = 0x%08X\n", reg);
+
+		// Autonegotiation enabled
+    	if((reg&PHY_AUTONEGOTIATION)==PHY_AUTONEGOTIATION) {
+
+    		//printf("_autonego_enabled: autonego is enabled\n");
+
+    		return true;
+
+    	} else {
+
+    		//printf("_autonego_enabled: autonego is disabled\n");
+
+    		return false;
+    	}
+    }
+
+	//printf("_autonego_enabled: autonego check error\n");
+
+	return false;
+}
+
+/*
+ * return 0 - not enabled (timeout)
+ * return 1 - enabled
+ */
+static bool _perform_autonego(){
+
+	uint32_t tickstart = 0U;
+    uint32_t reg = 0;
+
+    if(!_autonego_enabled()){
+		//printf("_perform_autonego: enabling autonego register\n");
+
+		/* Enable Autonegotiation function */
+		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
+
+		//printf("_perform_autonego: autonego register enabled\n");
+    } else {
+
+    	//printf("_perform_autonego: already enabled\n");
+
+    	// todo: maybe restart
+    }
+
+	/*
+	 * Wait for autonegotiation is completed - or timeout
+	 */
+	tickstart = HAL_GetTick();
+
+	do {
+
+		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
+
+		/* Check for the Timeout */
+		if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED){
+
+			//printf("_perform_autonego: BSR = 0x%08X\n", reg);
+
+			//printf("_perform_autonego: autonego perform timeout\n");
+
+			return 0;
+		}
+
+		wait_ms(10);
+
+	} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
+
+	//printf("_perform_autonego: autonego completed OK\n");
+
+	return 1;
+}
+
+static bool _link_up(){
+
+    uint32_t reg = 0;
+
+#if defined(USE_PHY_DP83848)
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg) == HAL_OK) {
+#elif defined(USE_PHY_LAN8742)
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
+#endif
+
+		//printf("_link_up: BSR = 0x%08X\n", reg);
+
+		/* bit PHY_LINKED_STATUS is ON */
+		if ((reg & PHY_LINKED_STATUS)==PHY_LINKED_STATUS) {
+
+			//printf("_link_up: link is up\n");
+			return true;
+
+		} else {
+
+			//printf("_link_up: link is down\n");
+			return false;
+		}
+
+	}
+
+	//printf("_link_up: determine error\n");
+
+	return false;
 }
 
 /**
@@ -359,18 +750,147 @@ static void _eth_arch_rx_task(void *arg)
 static void _eth_arch_phy_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
-    uint32_t phy_status = 0;
+
+    int	link_previous = -1;
+
+    uint32_t phyreg = 0;
 
     while (1) {
-        uint32_t status;
-        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &status) == HAL_OK) {
-            if ((status & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS)) {
-                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-            } else if (!(status & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS)) {
-                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-            }
-            phy_status = status;
-        }
+
+    	BEGIN:
+
+    	/*
+    	 * Check link layer change
+    	 */
+		if(_link_up()){
+
+			// link was down and now is up
+			if(link_previous == 0){
+
+				//printf("_loop: link changed to UP\n");
+
+#define BYZANCE_DO_AUTONEGO
+
+#ifdef BYZANCE_DO_AUTONEGO
+				/*
+				 * AUTONEGO ADVERTISEMENT
+				 */
+				// write autonego advertisement support
+				if((HAL_ETH_WritePHYRegister(&EthHandle, 4, 0x01A1)) != HAL_OK) {
+					//printf("_loop: advertisement err\n");
+					goto BEGIN;
+				}
+
+				// read it back
+				if((HAL_ETH_ReadPHYRegister(&EthHandle, 4, &phyreg)) != HAL_OK) {
+					//printf("_loop: advertisement err\n");
+					goto BEGIN;
+				}
+
+				//printf("_loop: ANAR=0x%02X\n", phyreg);
+
+
+				/*
+				 * START AUTONEGO AND WAIT UNTIL DONE
+				 */
+				if(!_perform_autonego()){
+
+					//printf("_loop: autonego is not performed\n");
+
+					goto BEGIN;
+
+				}
+
+				//printf("_loop: autonego done!!!\n");
+
+				/*
+				 * READ PARTNERS AUTONEGO STATUS
+				 */
+				if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
+					//printf("_loop: advertisement err\n");
+					goto BEGIN;
+				}
+
+				//printf("_loop: ANPLAR=0x%02X\n", phyreg);
+
+				/*
+				 * READ FINAL AUTONEGO STATE
+				 */
+				// Read the result of the auto-negotiation
+				if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &phyreg)) != HAL_OK) {
+					//printf("_loop: autonego result reading ERROR\n");
+					goto BEGIN;
+				}
+
+				//printf("_loop: autonego sr = 0x%02X\n", phyreg);
+
+				// Configure the MAC with the Duplex Mode fixed by the auto-negotiation process
+				if((phyreg & PHY_DUPLEX_STATUS) != (uint32_t)RESET){
+
+					// Set Ethernet duplex mode to Full-duplex following the auto-negotiation
+					EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
+					//printf("_loop: autonego result: duplex FULL\n");
+
+				} else{
+					// Set Ethernet duplex mode to Half-duplex following the auto-negotiation
+					EthHandle.Init.DuplexMode = ETH_MODE_HALFDUPLEX;
+					//printf("_loop: autonego result: duplex HALF\n");
+				}
+
+				// Configure the MAC with the speed fixed by the auto-negotiation process
+				if((phyreg & PHY_SPEED_STATUS) == PHY_SPEED_STATUS) {
+
+					// Set Ethernet speed to 10M following the auto-negotiation
+					EthHandle.Init.Speed = ETH_SPEED_10M;
+					//printf("_loop: autonego result: speed 10M\n");
+
+				} else{
+
+					// Set Ethernet speed to 100M following the auto-negotiation
+					EthHandle.Init.Speed = ETH_SPEED_100M;
+					//printf("_loop: autonego result: speed 100M\n");
+
+				}
+
+			    HAL_ETH_ConfigMAC(&EthHandle, (ETH_MACInitTypeDef *) NULL);
+
+			    HAL_ETH_Start(&EthHandle);
+
+			    //printf("_loop: start done!\n");
+#endif
+
+				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+
+			}
+
+			link_previous = 1;
+
+
+		// link is currently down
+		} else {
+
+			// link was up and now is down
+			if(link_previous == 1){
+
+				//printf("_loop: link changed to DOWN\n");
+
+				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
+			}
+
+			link_previous = 0;
+		}
+
+		/*
+		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
+	   	printf("_loop: BSR = 0x%08X\n", reg);
+
+		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg);
+   		printf("_loop: BCR = 0x%08X\n", reg);
+
+   		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg);
+   		printf("_loop: CR = 0x%08X\n", reg);
+   		*/
+
         osDelay(PHY_TASK_WAIT);
     }
 }
