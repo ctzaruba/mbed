@@ -137,16 +137,12 @@ if __name__ == '__main__':
     # Get target list
     targets = extract_mcus(parser, options) if options.mcu else TARGET_NAMES
 
-	
-	
     # Get toolchains list
     toolchains = options.tool if options.tool else TOOLCHAINS
 
     if options.source_dir and not options.build_dir:
         args_error(parser, "argument --build is required by argument --source")
 
-		
-	
     if options.color:
         # This import happens late to prevent initializing colorization when we don't need it
         import colorize
