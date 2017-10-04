@@ -154,6 +154,7 @@ uint8_t SetSysClock_PLL_HSE(uint8_t bypass)
         RCC_OscInitStruct.HSEState          = RCC_HSE_BYPASS; // External 8 MHz clock on OSC_IN
     }
 
+    RCC_OscInitStruct.HSIState            = RCC_HSI_OFF;
     RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
     RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
     RCC_OscInitStruct.PLL.PLLM = 25;
