@@ -7,43 +7,57 @@
 #include "ns_trace.h"
 #define TRACE_GROUP "nslp"
 
+/*
+ * this function initiazes interface and connects to mesh network
+ * it returns NSAPI_ERROR_DEVICE_ERROR in case of hardware problem
+ */
+
 nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
 {
-    return MeshInterfaceNanostack::initialize(phy);
+
+	nsapi_error_t rc= MeshInterfaceNanostack::initialize(phy);
+    nanostack_lock();
+   if (register_phy() < 0) {
+	   nanostack_unlock();
+	   return NSAPI_ERROR_DEVICE_ERROR;
+   }
+
+   // After the RF is up, we can seed the random from it.
+   randLIB_seed_random();
+
+   mesh_error_t status = init();
+   if (status != MESH_ERROR_NONE) {
+	   nanostack_unlock();
+	   return map_mesh_error(status);
+   }
+
+   status = mesh_connect();
+   if (status != MESH_ERROR_NONE) {
+	   nanostack_unlock();
+	   return map_mesh_error(status);
+   }
+
+   // Release mutex before blocking
+   nanostack_unlock();
+   return rc;
 }
+
+/*
+ * this function does not really connect to the mesh
+ * it just waits on the semafor for predefined time or
+ * till it is released
+ * in case of timeout, it returns error
+ * in case of internal release it returns 0
+ */
 
 int LoWPANNDInterface::connect()
 {
-    nanostack_lock();
 
-    if (register_phy() < 0) {
-        nanostack_unlock();
-        return NSAPI_ERROR_DEVICE_ERROR;
-    }
 
-    // After the RF is up, we can seed the random from it.
-    randLIB_seed_random();
-
-    mesh_error_t status = init();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
-
-    status = mesh_connect();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
-
-    // Release mutex before blocking
-    nanostack_unlock();
-
-    // wait connection for ever
-    int32_t count = connect_semaphore.wait(osWaitForever);
+    int32_t count = connect_semaphore.wait(500);
 
     if (count <= 0) {
-        return NSAPI_ERROR_DHCP_FAILURE; // sort of...
+        return NSAPI_ERROR_NO_CONNECTION; // sort of...
     }
     return 0;
 
