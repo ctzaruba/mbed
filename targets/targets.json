@@ -69,7 +69,6 @@
             }         
         },
         "macros_add": ["RTC_LSI=1"],
-        "collect_ignores": ["features/frameworks"],
         "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"]
     },
     "BYZANCE_YODAG3E_BOOTLOADER": {
