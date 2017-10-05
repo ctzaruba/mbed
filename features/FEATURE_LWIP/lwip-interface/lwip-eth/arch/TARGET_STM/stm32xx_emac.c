@@ -17,6 +17,14 @@
 // Check for Ethernet HAL being present
 #ifdef ETH_SUCCESS
 
+#define EMAC_DEBUG_ENABLED 0
+
+#if EMAC_DEBUG_ENABLED
+		#define EMAC_DEBUG(...);			printf(__VA_ARGS__);
+#else
+		#define EMAC_DEBUG(...);			{}
+#endif
+
 #define ENET_HDR_LEN                  (14)
 //#define USE_DMA_HEAP
 
@@ -182,24 +190,22 @@ static void _eth_arch_low_level_init(struct netif *netif)
 
     rc = HAL_ETH_Init(&EthHandle);
 
-    /*
     switch(rc){
     case HAL_OK:
-    	printf("===== init status = OK\n");
+    	EMAC_DEBUG("===== init status = OK\n");
     	break;
     case HAL_ERROR:
-    	printf("===== init status = ERROR\n");
+    	EMAC_DEBUG("===== init status = ERROR\n");
     	break;
     case HAL_BUSY:
-    	printf("===== init status = BUSY\n");
+    	EMAC_DEBUG("===== init status = BUSY\n");
     	break;
     case HAL_TIMEOUT:
-    	printf("===== init status = TIMEOUT\n");
+    	EMAC_DEBUG("===== init status = TIMEOUT\n");
     	break;
     default:
-    	printf("===== init status = ?????\n");
+    	EMAC_DEBUG("===== init status = ?????\n");
     }
-    */
 
     /* Initialize Tx Descriptors list: Chain Mode */
     #if defined(USE_DMA_HEAP)
@@ -207,7 +213,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
     Tx_Buff = malloc(ETH_TXBUFNB * sizeof(uint8_t*));
     tempTX = malloc(ETH_TXBUFNB * ETH_TX_BUF_SIZE);
     if(tempTX ==0 || Tx_Buff==0){
-        printf("error allocate TX buf - is .bss in CCM?\n");
+        EMAC_DEBUG("error allocate TX buf - is .bss in CCM?\n");
         return;
     }
     for (int i = 0; i < ETH_TXBUFNB; i++) {
@@ -215,7 +221,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
     }
     DMATxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_TXBUFNB*sizeof(ETH_DMADescTypeDef));
     if(DMATxDscrTab==0){
-        printf("TX DMA malloc failed - is .bss in CCM?\n");
+        EMAC_DEBUG("TX DMA malloc failed - is .bss in CCM?\n");
         return;
     }
     #endif
@@ -228,7 +234,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
     Rx_Buff = malloc(ETH_RXBUFNB * sizeof(uint8_t*));   //malloc pointers to buffers
     tempRX = malloc(ETH_RXBUFNB * ETH_RX_BUF_SIZE);     //malloc buffers
     if(tempRX == 0 || Rx_Buff==0){     //check buffers
-        printf("error allocate RX buf - is .bss in CCM?\n");
+        EMAC_DEBUG("error allocate RX buf - is .bss in CCM?\n");
         return;
     }
     //fill pointers
@@ -238,7 +244,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
     //malloc DMA description table
     DMARxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_RXBUFNB*sizeof(ETH_DMADescTypeDef));
     if(DMARxDscrTab==0){     //check it
-        printf("RX DMA malloc failed - is .bss in CCM?\n");
+        EMAC_DEBUG("RX DMA malloc failed - is .bss in CCM?\n");
         return;
     }
     #endif
@@ -262,6 +268,9 @@ static void _eth_arch_low_level_init(struct netif *netif)
     /* device capabilities */
     /* don't set NETIF_FLAG_ETHARP if this device is not an ethernet one */
     netif->flags |= NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP;
+    
+    /* Configure MAC */
+    _eth_config_mac(&EthHandle);
 
     /* Enable MAC and DMA transmission and reception */
     HAL_ETH_Start(&EthHandle);
@@ -447,7 +456,7 @@ int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(ui
         driver_readiness_status_callback = driver_status_cb;
         
         if (eth_interface_id < 0){
-            printf("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
+            EMAC_DEBUG("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
             driver_readiness_status_callback(0, eth_interface_id);
             return eth_interface_id;
         }
@@ -708,24 +717,24 @@ static bool _autonego_enabled(){
 
 	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
 
-		//printf("_autonego_enabled: BCR = 0x%08X\n", reg);
+		EMAC_DEBUG("_autonego_enabled: BCR = 0x%08X\n", reg);
 
 		// Autonegotiation enabled
     	if((reg&PHY_AUTONEGOTIATION)==PHY_AUTONEGOTIATION) {
 
-    		//printf("_autonego_enabled: autonego is enabled\n");
+    		EMAC_DEBUG("_autonego_enabled: autonego is enabled\n");
 
     		return true;
 
     	} else {
 
-    		//printf("_autonego_enabled: autonego is disabled\n");
+    		EMAC_DEBUG("_autonego_enabled: autonego is disabled\n");
 
     		return false;
     	}
     }
 
-	//printf("_autonego_enabled: autonego check error\n");
+	EMAC_DEBUG("_autonego_enabled: autonego check error\n");
 
 	return false;
 }
@@ -740,15 +749,15 @@ static bool _perform_autonego(){
     uint32_t reg = 0;
 
     if(!_autonego_enabled()){
-		//printf("_perform_autonego: enabling autonego register\n");
+		EMAC_DEBUG("_perform_autonego: enabling autonego register\n");
 
 		/* Enable Autonegotiation function */
 		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
 
-		//printf("_perform_autonego: autonego register enabled\n");
+		EMAC_DEBUG("_perform_autonego: autonego register enabled\n");
     } else {
 
-    	//printf("_perform_autonego: already enabled\n");
+    	EMAC_DEBUG("_perform_autonego: already enabled\n");
 
     	// todo: maybe restart
     }
@@ -765,9 +774,9 @@ static bool _perform_autonego(){
 		/* Check for the Timeout */
 		if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED){
 
-			//printf("_perform_autonego: BSR = 0x%08X\n", reg);
+			EMAC_DEBUG("_perform_autonego: BSR = 0x%08X\n", reg);
 
-			//printf("_perform_autonego: autonego perform timeout\n");
+			EMAC_DEBUG("_perform_autonego: autonego perform timeout\n");
 
 			return 0;
 		}
@@ -776,7 +785,7 @@ static bool _perform_autonego(){
 
 	} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
 
-	//printf("_perform_autonego: autonego completed OK\n");
+	EMAC_DEBUG("_perform_autonego: autonego completed OK\n");
 
 	return 1;
 }
@@ -791,23 +800,23 @@ static bool _link_up(){
 	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
 #endif
 
-		//printf("_link_up: BSR = 0x%08X\n", reg);
+		EMAC_DEBUG("_link_up: BSR = 0x%08X\n", reg);
 
 		/* bit PHY_LINKED_STATUS is ON */
 		if ((reg & PHY_LINKED_STATUS)==PHY_LINKED_STATUS) {
 
-			//printf("_link_up: link is up\n");
+			EMAC_DEBUG("_link_up: link is up\n");
 			return true;
 
 		} else {
 
-			//printf("_link_up: link is down\n");
+			EMAC_DEBUG("_link_up: link is down\n");
 			return false;
 		}
 
 	}
 
-	//printf("_link_up: determine error\n");
+	EMAC_DEBUG("_link_up: determine error\n");
 
 	return false;
 }
@@ -837,7 +846,7 @@ static void _eth_arch_phy_task(void *arg)
 			// link was down and now is up
 			if(link_previous == 0){
 
-				//printf("_loop: link changed to UP\n");
+				EMAC_DEBUG("_loop: link changed to UP\n");
 
 #define BYZANCE_DO_AUTONEGO
 
@@ -847,17 +856,17 @@ static void _eth_arch_phy_task(void *arg)
 				 */
 				// write autonego advertisement support
 				if((HAL_ETH_WritePHYRegister(&EthHandle, 4, 0x01A1)) != HAL_OK) {
-					//printf("_loop: advertisement err\n");
+					EMAC_DEBUG("_loop: advertisement err\n");
 					goto BEGIN;
 				}
 
 				// read it back
 				if((HAL_ETH_ReadPHYRegister(&EthHandle, 4, &phyreg)) != HAL_OK) {
-					//printf("_loop: advertisement err\n");
+					EMAC_DEBUG("_loop: advertisement err\n");
 					goto BEGIN;
 				}
 
-				//printf("_loop: ANAR=0x%02X\n", phyreg);
+				EMAC_DEBUG("_loop: ANAR=0x%02X\n", phyreg);
 
 
 				/*
@@ -865,46 +874,46 @@ static void _eth_arch_phy_task(void *arg)
 				 */
 				if(!_perform_autonego()){
 
-					//printf("_loop: autonego is not performed\n");
+					EMAC_DEBUG("_loop: autonego is not performed\n");
 
 					goto BEGIN;
 
 				}
 
-				//printf("_loop: autonego done!!!\n");
+				EMAC_DEBUG("_loop: autonego done!!!\n");
 
 				/*
 				 * READ PARTNERS AUTONEGO STATUS
 				 */
 				if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
-					//printf("_loop: advertisement err\n");
+					EMAC_DEBUG("_loop: advertisement err\n");
 					goto BEGIN;
 				}
 
-				//printf("_loop: ANPLAR=0x%02X\n", phyreg);
+				EMAC_DEBUG("_loop: ANPLAR=0x%02X\n", phyreg);
 
 				/*
 				 * READ FINAL AUTONEGO STATE
 				 */
 				// Read the result of the auto-negotiation
 				if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &phyreg)) != HAL_OK) {
-					//printf("_loop: autonego result reading ERROR\n");
+					EMAC_DEBUG("_loop: autonego result reading ERROR\n");
 					goto BEGIN;
 				}
 
-				//printf("_loop: autonego sr = 0x%02X\n", phyreg);
+				EMAC_DEBUG("_loop: autonego sr = 0x%02X\n", phyreg);
 
 				// Configure the MAC with the Duplex Mode fixed by the auto-negotiation process
 				if((phyreg & PHY_DUPLEX_STATUS) != (uint32_t)RESET){
 
 					// Set Ethernet duplex mode to Full-duplex following the auto-negotiation
 					EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
-					//printf("_loop: autonego result: duplex FULL\n");
+					EMAC_DEBUG("_loop: autonego result: duplex FULL\n");
 
 				} else{
 					// Set Ethernet duplex mode to Half-duplex following the auto-negotiation
 					EthHandle.Init.DuplexMode = ETH_MODE_HALFDUPLEX;
-					//printf("_loop: autonego result: duplex HALF\n");
+					EMAC_DEBUG("_loop: autonego result: duplex HALF\n");
 				}
 
 				// Configure the MAC with the speed fixed by the auto-negotiation process
@@ -912,13 +921,13 @@ static void _eth_arch_phy_task(void *arg)
 
 					// Set Ethernet speed to 10M following the auto-negotiation
 					EthHandle.Init.Speed = ETH_SPEED_10M;
-					//printf("_loop: autonego result: speed 10M\n");
+					EMAC_DEBUG("_loop: autonego result: speed 10M\n");
 
 				} else{
 
 					// Set Ethernet speed to 100M following the auto-negotiation
 					EthHandle.Init.Speed = ETH_SPEED_100M;
-					//printf("_loop: autonego result: speed 100M\n");
+					EMAC_DEBUG("_loop: autonego result: speed 100M\n");
 
 				}
 
@@ -926,7 +935,7 @@ static void _eth_arch_phy_task(void *arg)
 
 			    HAL_ETH_Start(&EthHandle);
 
-			    //printf("_loop: start done!\n");
+			    EMAC_DEBUG("_loop: start done!\n");
 #endif
 
 				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
@@ -942,7 +951,7 @@ static void _eth_arch_phy_task(void *arg)
 			// link was up and now is down
 			if(link_previous == 1){
 
-				//printf("_loop: link changed to DOWN\n");
+				EMAC_DEBUG("_loop: link changed to DOWN\n");
 
 				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
 			}
@@ -952,13 +961,13 @@ static void _eth_arch_phy_task(void *arg)
 
 		/*
 		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
-	   	printf("_loop: BSR = 0x%08X\n", reg);
+	   	EMAC_DEBUG("_loop: BSR = 0x%08X\n", reg);
 
 		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg);
-   		printf("_loop: BCR = 0x%08X\n", reg);
+   		EMAC_DEBUG("_loop: BCR = 0x%08X\n", reg);
 
    		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg);
-   		printf("_loop: CR = 0x%08X\n", reg);
+   		EMAC_DEBUG("_loop: CR = 0x%08X\n", reg);
    		*/
 
         osDelay(PHY_TASK_WAIT);
