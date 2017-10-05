@@ -51,7 +51,7 @@
         "mbed-trace.enable": 1,
         "debug-trace": "true",
         "nanostack.configuration":"lowpan_border_router",
-        "macros": ["USB_STM_HAL"],
+        "macros": ["USB_STM_HAL","CMSIS_VECTAB_VIRTUAL", "CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"cmsis_nvic.h\""],
         "config": {
             "clock_source": {
                 "help": "Mask value : USE_PLL_HSE_EXTC | USE_PLL_HSE_XTAL | USE_PLL_HSI",
