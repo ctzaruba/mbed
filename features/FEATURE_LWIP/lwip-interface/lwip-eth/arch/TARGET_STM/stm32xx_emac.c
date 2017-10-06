@@ -26,7 +26,7 @@
 #endif
 
 #define ENET_HDR_LEN                  (14)
-//#define USE_DMA_HEAP
+//#define BYZANCE_USE_ETH_HEAP
 
 #define USE_PHY_LAN8742 1
 
@@ -67,7 +67,7 @@ static void (*driver_readiness_status_callback)(uint8_t, int8_t) = 0;
 
 ETH_HandleTypeDef EthHandle;
 
-#if defined(USE_DMA_HEAP)
+#if defined(BYZANCE_USE_ETH_HEAP)
 //allocate pointers in .bss 
 ETH_DMADescTypeDef* DMARxDscrTab;
 ETH_DMADescTypeDef* DMATxDscrTab;
@@ -208,7 +208,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
     }
 
     /* Initialize Tx Descriptors list: Chain Mode */
-    #if defined(USE_DMA_HEAP)
+    #if defined(BYZANCE_USE_ETH_HEAP)
     uint8_t* tempTX;
     Tx_Buff = malloc(ETH_TXBUFNB * sizeof(uint8_t*));
     tempTX = malloc(ETH_TXBUFNB * ETH_TX_BUF_SIZE);
@@ -229,7 +229,7 @@ static void _eth_arch_low_level_init(struct netif *netif)
     HAL_ETH_DMATxDescListInit(&EthHandle, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
 
     /* Initialize Rx Descriptors list: Chain Mode  */
-    #if defined(USE_DMA_HEAP)
+    #if defined(BYZANCE_USE_ETH_HEAP)
     uint8_t* tempRX;
     Rx_Buff = malloc(ETH_RXBUFNB * sizeof(uint8_t*));   //malloc pointers to buffers
     tempRX = malloc(ETH_RXBUFNB * ETH_RX_BUF_SIZE);     //malloc buffers
