@@ -672,39 +672,46 @@ static void _eth_arch_rx_task(void *arg)
     struct pbuf    *p;
     static uint8_t bufpo[1500];		//buffer for lowpan
     static bool lock=0;
-    while (1) {
-        sys_arch_sem_wait(&rx_ready_sem, 0);
-        p = _eth_arch_low_level_input(netif);
-        if (p != NULL) {
-        	NAT64row *row = nat64_check(p);
-            if( row==NULL ){	//should it be sent to lowpan?
-            	//not to NAT64 - this is original code
-            	if (netif->input(p, netif) != ERR_OK) {
+
+	while (1) {
+
+		sys_arch_sem_wait(&rx_ready_sem, 0);
+
+		p = _eth_arch_low_level_input(netif);
+		if (p != NULL) {
+			NAT64row *row = nat64_check(p);
+
+			//should it be sent to lowpan?
+			if(row==NULL){
+				//not to NAT64 - this is original code
+				if (netif->input(p, netif) != ERR_OK) {
 					pbuf_free(p);
 					p = NULL;
 				}
-            	//end of original code
-            }
-            else{	//it should be sent to lowpan
-            	uint16_t len=p->len;		//get data and len from pbuf
-            	memcpy(bufpo,p->payload,p->len);
-            	pbuf_free(p);				//free lwip pbuf
-            	p = NULL;
-            	nat64_convert_4to6(row,bufpo,&len);	//convert it
-            	if(eth_device_driver.phy_rx_cb){
-            		int8_t ret;					//and send it to lowpan
-            		//this funtion probably blocks until it buffers data so we dont have to lock local buffer
-            		ret = eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
-            		if(ret != 0){				//and call callbacks to the app about send status
-            			driver_readiness_status_callback(NAT64_SEND_LOWPAN_FAIL, eth_interface_id);
-            		}
-            		else{
-            			driver_readiness_status_callback(NAT64_SEND_LOWPAN_OK, eth_interface_id);
-            		}
-            	}
-            }
-        }
-    }
+
+			//end of original code
+			} else {
+
+				//it should be sent to lowpan
+				uint16_t len=p->len;		//get data and len from pbuf
+				memcpy(bufpo, p->payload, p->len);
+				pbuf_free(p);				//free lwip pbuf
+				p = NULL;
+				nat64_convert_4to6(row, bufpo, &len);	//convert it
+
+				if(eth_device_driver.phy_rx_cb){
+					int8_t ret;					//and send it to lowpan
+					//this funtion probably blocks until it buffers data so we dont have to lock local buffer
+					ret = eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
+					if(ret != 0){				//and call callbacks to the app about send status
+						driver_readiness_status_callback(NAT64_SEND_LOWPAN_FAIL, eth_interface_id);
+					} else {
+						driver_readiness_status_callback(NAT64_SEND_LOWPAN_OK, eth_interface_id);
+					}
+				}
+			}
+		}
+	}
 }
 
 /*
@@ -838,6 +845,8 @@ static void _eth_arch_phy_task(void *arg)
 
     	BEGIN:
 
+		osDelay(PHY_TASK_WAIT);
+
     	/*
     	 * Check link layer change
     	 */
@@ -970,7 +979,6 @@ static void _eth_arch_phy_task(void *arg)
    		EMAC_DEBUG("_loop: CR = 0x%08X\n", reg);
    		*/
 
-        osDelay(PHY_TASK_WAIT);
     }
 }
 
