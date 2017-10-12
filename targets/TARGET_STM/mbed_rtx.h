@@ -74,6 +74,8 @@
        defined(TARGET_STM32F405RG) ||\
        defined(TARGET_STM32F407VG) ||\
        defined(TARGET_STM32F411RE) ||\
+       defined(TARGET_STM32F437II) ||\
+       defined(TARGET_STM32F439II) ||\
        defined(TARGET_STM32F446RE) ||\
        defined(TARGET_STM32F446VE) ||\
        defined(TARGET_STM32F446ZE))

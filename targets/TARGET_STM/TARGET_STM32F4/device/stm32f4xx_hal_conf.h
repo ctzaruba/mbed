@@ -173,6 +173,19 @@
 
 /* Section 1 : Ethernet peripheral configuration */
 
+// MAC Address:
+// BYZANCE_OTP_MAC_ADDRESS_SECTOR = OTP sector with MAC address (0-15)
+//                                - uses 6 bytes from first not 0x00 byte
+//                                - example OTP sector 0 : 0x00 0x00 0xBE 0x12 0x34 0x56 0x78 0x9A 0xBC 0xDE ...
+//                                                                   ^ from here ....... to here ^
+//                                                                     MAC address will be: BE:12:34:56:78:94
+#define USE_BYZANCE_OTP_MAC_ADDRESS (1)
+#define BYZANCE_OTP_MAC_ADDRESS_SECTOR 0
+
+//HW variants (uncomment only one):
+//#define USE_PHY_DP83848
+#define USE_PHY_LAN8742
+
 /* MAC ADDRESS: MAC_ADDR0:MAC_ADDR1:MAC_ADDR2:MAC_ADDR3:MAC_ADDR4:MAC_ADDR5 */
 #define MAC_ADDR0   2U
 #define MAC_ADDR1   0U
@@ -189,51 +202,91 @@
 
 /* Section 2: PHY configuration section */
 
-/* DP83848 PHY Address*/
-#define DP83848_PHY_ADDRESS             0x01U
-/* PHY Reset delay these values are based on a 1 ms Systick interrupt*/
-#define PHY_RESET_DELAY                 0x000000FFU
-/* PHY Configuration delay */
-#define PHY_CONFIG_DELAY                0x00000FFFU
+/* Section 2: PHY configuration section */
+/* LAN8742A PHY Address*/
+#define PHY_ADDRESS            0x00U
 
-#define PHY_READ_TO                     0x0000FFFFU
-#define PHY_WRITE_TO                    0x0000FFFFU
+/* PHY Reset delay these values are based on a 1 ms Systick interrupt*/ 
+#define PHY_RESET_DELAY                 ((uint32_t)0x000000FFU)
+/* PHY Configuration delay */
+#define PHY_CONFIG_DELAY                ((uint32_t)0x000000FFU)
+
+#define PHY_READ_TO                     ((uint32_t)0x000000FFU)
+#define PHY_WRITE_TO                    ((uint32_t)0x000000FFU)
 
 /* Section 3: Common PHY Registers */
 
-#define PHY_BCR                         ((uint16_t)0x0000)  /*!< Transceiver Basic Control Register   */
-#define PHY_BSR                         ((uint16_t)0x0001)  /*!< Transceiver Basic Status Register    */
+// datasheet LAN8720
+// http://ww1.microchip.com/downloads/en/DeviceDoc/8720a.pdf
 
-#define PHY_RESET                       ((uint16_t)0x8000)  /*!< PHY Reset */
-#define PHY_LOOPBACK                    ((uint16_t)0x4000)  /*!< Select loop-back mode */
-#define PHY_FULLDUPLEX_100M             ((uint16_t)0x2100)  /*!< Set the full-duplex mode at 100 Mb/s */
-#define PHY_HALFDUPLEX_100M             ((uint16_t)0x2000)  /*!< Set the half-duplex mode at 100 Mb/s */
-#define PHY_FULLDUPLEX_10M              ((uint16_t)0x0100)  /*!< Set the full-duplex mode at 10 Mb/s  */
-#define PHY_HALFDUPLEX_10M              ((uint16_t)0x0000)  /*!< Set the half-duplex mode at 10 Mb/s  */
-#define PHY_AUTONEGOTIATION             ((uint16_t)0x1000)  /*!< Enable auto-negotiation function     */
-#define PHY_RESTART_AUTONEGOTIATION     ((uint16_t)0x0200)  /*!< Restart auto-negotiation function    */
-#define PHY_POWERDOWN                   ((uint16_t)0x0800)  /*!< Select the power down mode           */
-#define PHY_ISOLATE                     ((uint16_t)0x0400)  /*!< Isolate PHY from MII                 */
+// 4.2.1 Basic Control Register
+#define PHY_BCR                         ((uint16_t)0x00)    // PHY Basic Control Register Offset
 
-#define PHY_AUTONEGO_COMPLETE           ((uint16_t)0x0020)  /*!< Auto-Negotiation process completed   */
-#define PHY_LINKED_STATUS               ((uint16_t)0x0004)  /*!< Valid link established               */
-#define PHY_JABBER_DETECTION            ((uint16_t)0x0002)  /*!< Jabber condition detected            */
+	// BCR bits
+	#define PHY_RESET                       ((uint16_t)1<<15)  // PHY Reset
+	#define PHY_LOOPBACK                    ((uint16_t)1<<14)  // Select loop-back mode
+	#define PHY_AUTONEGOTIATION             ((uint16_t)1<<12)  // Enable auto-negotiation function
+	#define PHY_POWERDOWN                   ((uint16_t)1<<11)  // Select the power down mode
+	#define PHY_ISOLATE                     ((uint16_t)1<<10)  // Isolate PHY from MII
+	#define PHY_RESTART_AUTONEGOTIATION     ((uint16_t)1<<9)   // Restart auto-negotiation function
 
-/* Section 4: Extended PHY Registers */
+// 4.2.2 Basic Status Register
+#define PHY_BSR                         ((uint16_t)0x01)    // PHY Basic Status Register Offset
 
-#define PHY_SR                          ((uint16_t)0x0010)  /*!< PHY status register Offset                      */
-#define PHY_MICR                        ((uint16_t)0x0011)  /*!< MII Interrupt Control Register                  */
-#define PHY_MISR                        ((uint16_t)0x0012)  /*!< MII Interrupt Status and Misc. Control Register */
+ 	// BSR bits
+  /* k ničemu se nepoužívají a asi jsou navíc špatně, ukazují na 14. bit a mají ukazovat na 15. bit 
+	#define PHY_FULLDUPLEX_100M             ((uint16_t)0x2100)  // Set the full-duplex mode at 100 Mb/s
+	#define PHY_HALFDUPLEX_100M             ((uint16_t)0x2000)  // Set the half-duplex mode at 100 Mb/s
+	#define PHY_FULLDUPLEX_10M              ((uint16_t)0x0100)  // Set the full-duplex mode at 10 Mb/s
+	#define PHY_HALFDUPLEX_10M              ((uint16_t)0x0000)  // Set the half-duplex mode at 10 Mb/s
+	  */
+	#define PHY_AUTONEGO_COMPLETE           ((uint16_t)1<<5)  // Auto-Negotiation process completed
+	#define PHY_LINKED_STATUS               ((uint16_t)1<<2)  // Valid link established
+	#define PHY_JABBER_DETECTION            ((uint16_t)1<<1)  // Jabber condition detected
 
-#define PHY_LINK_STATUS                 ((uint16_t)0x0001)  /*!< PHY Link mask                                   */
-#define PHY_SPEED_STATUS                ((uint16_t)0x0002)  /*!< PHY Speed mask                                  */
-#define PHY_DUPLEX_STATUS               ((uint16_t)0x0004)  /*!< PHY Duplex mask                                 */
+/* Section 4: Extended PHY Registers (LAN8720 specific)*/
 
-#define PHY_MICR_INT_EN                 ((uint16_t)0x0002)  /*!< PHY Enable interrupts                           */
-#define PHY_MICR_INT_OE                 ((uint16_t)0x0001)  /*!< PHY Enable output interrupt events              */
+/*
+ * NOTE: Following two registers are not necessarry.
+ *
+ * DESCRIPTION:
+ * LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
+ * but if you need to check if LINK is UP again (cable is reconnected),
+ * LINK_DOWN interrupt is of course not generated so it's useles in this case.
+ *
+ * SOLUTION:
+ * LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
+ */
 
-#define PHY_MISR_LINK_INT_EN            ((uint16_t)0x0020)  /*!< Enable Interrupt on change of link status       */
-#define PHY_LINK_INTERRUPT              ((uint16_t)0x2000)  /*!< PHY link status interrupt mask                  */
+/*
+// 4.2.20 Interrupt Source Flag Register
+#define PHY_ISFR                        ((uint16_t)0x1DU)    // PHY Interrupt Source Flag register Offset
+
+  // Auto-Negitiation complete
+  #define PHY_ISFR_AN_COMPLETE         ((uint16_t)1<<6)
+
+  // Link Down (link status negated)
+  #define PHY_ISFR_LINK_DOWN           ((uint16_t)1<<4)  
+
+// Interrupt Mask Register
+// IMR register is used in initialisation for LINK_DOWN interrupt enable
+// 4.2.21 index (in decimal = 30) = 0x1E
+#define PHY_IMR                 ((uint16_t)0x1E)
+
+  // Auto-Negitiation complete
+  #define PHY_IMR_AN_COMPLETE         ((uint16_t)1<<6)
+
+  // Link Down (link status negated)
+  #define PHY_IMR_LINK_DOWN           ((uint16_t)1<<4)
+*/
+  
+// 4.2.22 Mode Control/Status Register (0x1F == dec 31)
+#define PHY_SR                          ((uint16_t)0x1F)    // PHY status register Offset
+  
+  // SR bits
+  #define PHY_DUPLEX_STATUS               ((uint16_t)1<<4)  // PHY Duplex mask
+  #define PHY_SPEED_STATUS                ((uint16_t)1<<2)  // PHY Speed mask        
+  
 
 /* ################## SPI peripheral configuration ########################## */
 
