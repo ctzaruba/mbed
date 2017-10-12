@@ -53,7 +53,7 @@
 #define INITIAL_SP              (0x2000A000UL)
 
 #elif defined(TARGET_STM32L432KC)
-#define INITIAL_SP              (0x2000C000UL)
+#define INITIAL_SP              (0x20010000UL)
 
 #elif (defined(TARGET_STM32F303RE) ||\
        defined(TARGET_STM32F303ZE) ||\
@@ -74,8 +74,6 @@
        defined(TARGET_STM32F405RG) ||\
        defined(TARGET_STM32F407VG) ||\
        defined(TARGET_STM32F411RE) ||\
-       defined(TARGET_STM32F437II) ||\
-       defined(TARGET_STM32F439II) ||\
        defined(TARGET_STM32F446RE) ||\
        defined(TARGET_STM32F446VE) ||\
        defined(TARGET_STM32F446ZE))

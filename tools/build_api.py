@@ -410,26 +410,12 @@ def scan_resources(src_paths, toolchain, dependencies_paths=None,
     inc_dirs - additional include directories which should be added to
                the scanner resources
     """
-    
-
-    #Get exclude paths from target
-    exclude_paths = toolchain.target.exclude_paths
-
-    #add source path infront of exclude paths 
-    if len(src_paths) == 1:
-        if src_paths[0].endswith('/') or src_paths[0].endswith('\\'):
-            exclude_paths = [src_paths[0][:-1] + "/" + s for s in exclude_paths]
-        else:
-            exclude_paths = [src_paths[0] + "/" + s for s in exclude_paths]
-
-    # Print excluded paths
-    print("Excluding paths: %s" %(exclude_paths)) 
 
     # Scan src_path
-    resources = toolchain.scan_resources(src_paths[0], base_path=base_path, exclude_paths=exclude_paths,
+    resources = toolchain.scan_resources(src_paths[0], base_path=base_path,
                                          collect_ignores=collect_ignores)
     for path in src_paths[1:]:
-        resources.add(toolchain.scan_resources(path, base_path=base_path, exclude_paths=exclude_paths,
+        resources.add(toolchain.scan_resources(path, base_path=base_path,
                                                collect_ignores=collect_ignores))
 
     # Scan dependency paths for include dirs
@@ -451,6 +437,18 @@ def scan_resources(src_paths, toolchain, dependencies_paths=None,
 
     # Set the toolchain's configuration data
     toolchain.set_config_data(toolchain.config.get_config_data())
+
+    if  (hasattr(toolchain.target, "release_versions") and
+            "5" not in toolchain.target.release_versions and
+            "rtos" in toolchain.config.lib_config_data):
+        if "Cortex-A" in toolchain.target.core:
+            raise NotSupportedException(
+                ("%s Will be supported in mbed OS 5.6. "
+                    "To use the %s, please checkout the mbed OS 5.4 release branch. "
+                    "See https://developer.mbed.org/platforms/Renesas-GR-PEACH/#important-notice "
+                    "for more information") % (toolchain.target.name, toolchain.target.name))
+        else:
+            raise NotSupportedException("Target does not support mbed OS 5")
 
     return resources
 
@@ -533,17 +531,6 @@ def build_project(src_paths, build_path, target, toolchain_name,
     try:
         # Call unified scan_resources
         resources = scan_resources(src_paths, toolchain, inc_dirs=inc_dirs)
-        if  (hasattr(toolchain.target, "release_versions") and
-             "5" not in toolchain.target.release_versions and
-             "rtos" in toolchain.config.lib_config_data):
-            if "Cortex-A" in toolchain.target.core:
-                raise NotSupportedException(
-                    ("%s Will be supported in mbed OS 5.6. "
-                     "To use the %s, please checkout the mbed OS 5.4 release branch. "
-                     "See https://developer.mbed.org/platforms/Renesas-GR-PEACH/#important-notice "
-                     "for more information") % (toolchain.target.name, toolchain.target.name))
-            else:
-                raise NotSupportedException("Target does not support mbed OS 5")
 
         # Change linker script if specified
         if linker_script is not None:
