@@ -30,7 +30,7 @@
         "mbed-trace.enable": 1,
         "debug-trace": "true",
         "nanostack.configuration":"lowpan_border_router",
-        "macros": ["USB_STM_HAL","CMSIS_VECTAB_VIRTUAL", "CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"cmsis_nvic.h\"", "BYZANCE_APP_START=0x08010000", "BYZANCE_USE_ETH_HEAP"],
+        "macros": ["USB_STM_HAL","CMSIS_VECTAB_VIRTUAL", "CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"cmsis_nvic.h\"", "BYZANCE_APP_START=0x08010000", "BYZANCE_USE_ETH_HEAP", "DEVICE_SERIAL_ASYNCH=1","MBEDTLS_USER_CONFIG_FILE=\"mbedtls_entropy_config.h\""],
         "config": {
             "clock_source": {
                 "help": "Mask value : USE_PLL_HSE_EXTC | USE_PLL_HSE_XTAL | USE_PLL_HSI",
@@ -47,8 +47,8 @@
               "macro_name": "HSE_VALUE"
             }         
         },
-        "macros_add": ["RTC_LSI=1"],
-        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES"],
+        "macros_add": ["RTC_LSI=1","MBEDTLS_ENTROPY_HARDWARE_ALT"],
+        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES", "TRNG"],
         "target_overrides": {
             "*": {
                 "use-malloc-for-heap": true,
