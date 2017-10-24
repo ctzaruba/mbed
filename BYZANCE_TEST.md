@@ -1,4 +1,4 @@
-### Testování targetu BYZANCE_YODAG3E pomocí GreenTea
+### Testování targetu BYZANCE_IODAG3E pomocí GreenTea
 
 ## Funkce: 
 
@@ -39,7 +39,7 @@ Je potřeba mít také stažený **greentea client**. Bežne se stahuje společn
 z toho našeho se mazal, protože byl zbytečný .. Dá se stáhnout z githubu: https://github.com/ARMmbed/mbed-os/tree/master/features/frameworks
 a vložit do **mbed/features/frameworks**
 
-## Konfigurace pro target BYZANCE_YODAG3E
+## Konfigurace pro target BYZANCE_IODAG3E
 
 Testovací tool mbedu není připraven na buildění customizovaných targetů a je potřeba pár věcí předělat. 
 V první fázi je potřeba nastavit, aby bylo zařízení detekováno jako správný target. HTRun k **flashování 
@@ -55,7 +55,7 @@ mbed detect
 Tento příkaz se podívá na deskriptory všech připojených zařízení, a zjistí co jsou zač a která z nich podporují MBED OS.
 Pokud je připojený IODA přes ST PlaceHolder nebo i přes DAP LINK a tabulka bude prázdná, znamená to, že zařízení přímo 
 nepodporuje mbed OS. Zařízení jsou detekována podle kódu připojeného chipu. A proto je potřeba změnit aby kod ST-PLACEHOLDERU
-a DAP LINKU mířil na target BYZANCE_YODAG3E. To je potřeba změnit v knihovně, která se stáhla společně s knhovnamy HT-RUN. 
+a DAP LINKU mířil na target BYZANCE_IODAG3E. To je potřeba změnit v knihovně, která se stáhla společně s knhovnamy HT-RUN. 
 a nachází se ve složce pythonu
 
 ```
@@ -63,9 +63,9 @@ C:/Python27/Lib/site-packages/mbed_lstools/lstools_base.py
 ```
 
 zde se nachází seznam 'manufacture_ids'. V tomto seznamu je potřeba najít ST-PLACEHOLDER, 
-nebo pro DAPLINK target ARCH_PRO a jejich název přepsat za target BYZANCE_YODAG3E. 
+nebo pro DAPLINK target ARCH_PRO a jejich název přepsat za target BYZANCE_IODAG3E. 
 
-Dále je potřeba nakonfigurovat target BYZANCE_YODAG3E v souboru mbed/targets/targets.json. je potřeba přidat řádek 
+Dále je potřeba nakonfigurovat target BYZANCE_IODAG3E v souboru mbed/targets/targets.json. je potřeba přidat řádek 
 
 ```
 "release_versions": ["2","5"],
@@ -79,7 +79,7 @@ a zároveň musí mít
 
 I přes to že používáme většinou toolchain GCC_ARM, ostatní tam musí být, aby mbed uznal že zařízení podporuje mbed 5. 
 Pokud je správně nakonfigurováno a zařízení připojené, příkaz "mbed detect" by měl vrátit tabulku ve které bude 
-target BYZANCE_YODAG3E se všemi vyplněnými políčky "Supported".
+target BYZANCE_IODAG3E se všemi vyplněnými políčky "Supported".
 
 ## Testování 
 
@@ -97,7 +97,7 @@ Je ale možnost flashovat bez bootloaderu přímo na adresu 8000000. Testování
 makra právě na adresu 8000000.. jak v **target.json** u **"macros"**, tak také u linkeru 
 
 ```
-mbed\targets\TARGET_STM\TARGET_STM32F4\TARGET_STM32F437xI\TARGET_BYZANCE_YODAG3E\STM32F437II_offset.ld
+mbed\targets\TARGET_STM\TARGET_STM32F4\TARGET_STM32F437xI\TARGET_BYZANCE_IODAG3E\STM32F437II_offset.ld
 ```
 
 řádek
@@ -111,14 +111,14 @@ FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 2048k - 64k.
 Primárně se využívá k testování příkaz provedený stejně jako "mbed detect" ve složce mbedu
 
 ```
-mbed test -m BYZANCE_YODAG3E -t GCC_ARM
+mbed test -m BYZANCE_IODAG3E -t GCC_ARM
 ```
 
 tento příkaz najde všechny testy psané v c++ ve složce TESTS a sbuildí je spoečně s operačním systémem do složky BUILD.
 Pokud build proběhne vpořádku, rovnou spustí greentea a pokusí se testovat. 
 
 Ke specifikaci, co se bude testovat, slouží soubor test_spec.json ve složce 
-mbed/BUILD/tests/BYZANCE_YODAG3E/GCC_ARM. Binárky vybuilděných testu se zde pak nachází ve složce TESTS.
+mbed/BUILD/tests/BYZANCE_IODAG3E/GCC_ARM. Binárky vybuilděných testu se zde pak nachází ve složce TESTS.
 
 Pokud je zařízení připojeno, HTRun vybere první testovací binárku a flashne jí do zažízení. Poté zařízení resetuje
 a vyšle po seriové lince komunikační preambuli (pokud k příkazu přidáte přepínač -v zapne se verbose režim a komunikaci
@@ -135,7 +135,7 @@ TESTS/byzance/
 a v té psát vlastní testy. Pokud chceme provést pouze jeden konkrétní test, lze provést příkaz
 
 ```
-mbed test -m BYZANCE_YODAG3E -t GCC_ARM -n "tests-byzance-mujprvnitest"
+mbed test -m BYZANCE_IODAG3E -t GCC_ARM -n "tests-byzance-mujprvnitest"
 ```
 
 Ten se musí nacházet tedy ve složce "TESTS/byzance/mujprvnitest/" a musí být pojmenovaný main.cpp. 

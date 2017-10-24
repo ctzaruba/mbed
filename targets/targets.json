@@ -19,10 +19,10 @@
         "features_add": ["UVISOR", "BLE", "CLIENT", "IPV4", "IPV6"],
         "supported_toolchains": ["ARM"]
     },
-      "BYZANCE_YODAG3E": {
+      "BYZANCE_IODAG3E": {
         "inherits": ["Target"],
         "core": "Cortex-M4F",
-        "progen": {"target": "Byzance-YodaG3E"},
+        "progen": {"target": "Byzance-IodaG3E"},
         "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
@@ -56,10 +56,10 @@
             }
         }
     },
-    "BYZANCE_YODAG3E_BOOTLOADER": {
+    "BYZANCE_IODAG3E_BOOTLOADER": {
         "inherits": ["Target"],
         "core": "Cortex-M4F",
-        "progen": {"target": "Byzance-YodaG3E-bootloader"},
+        "progen": {"target": "Byzance-IodaG3E-bootloader"},
         "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
