@@ -411,24 +411,11 @@ def scan_resources(src_paths, toolchain, dependencies_paths=None,
                the scanner resources
     """
 
-       #Get exclude paths from target
-    exclude_paths = toolchain.target.exclude_paths
-
-    #add source path infront of exclude paths 
-    if len(src_paths) == 1:
-        if src_paths[0].endswith('/') or src_paths[0].endswith('\\'):
-            exclude_paths = [src_paths[0][:-1] + "/" + s for s in exclude_paths]
-        else:
-            exclude_paths = [src_paths[0] + "/" + s for s in exclude_paths]
-
-    # Print excluded paths
-    print("Excluding paths: %s" %(exclude_paths)) 
-
     # Scan src_path
-    resources = toolchain.scan_resources(src_paths[0], base_path=base_path, exclude_paths=exclude_paths,
+    resources = toolchain.scan_resources(src_paths[0], base_path=base_path,
                                          collect_ignores=collect_ignores)
     for path in src_paths[1:]:
-        resources.add(toolchain.scan_resources(path, base_path=base_path, exclude_paths=exclude_paths,
+        resources.add(toolchain.scan_resources(path, base_path=base_path,
                                                collect_ignores=collect_ignores))
 
     # Scan dependency paths for include dirs
@@ -456,7 +443,7 @@ def scan_resources(src_paths, toolchain, dependencies_paths=None,
             "rtos" in toolchain.config.lib_config_data):
         if "Cortex-A" in toolchain.target.core:
             raise NotSupportedException(
-                ("%s Will be supported in mbed OS 5.6. "
+                ("%s Will be supported in a future version of Mbed OS. "
                     "To use the %s, please checkout the mbed OS 5.4 release branch. "
                     "See https://developer.mbed.org/platforms/Renesas-GR-PEACH/#important-notice "
                     "for more information") % (toolchain.target.name, toolchain.target.name))
@@ -588,7 +575,8 @@ def build_project(src_paths, build_path, target, toolchain_name,
             cur_result["elapsed_time"] = end - start
             cur_result["output"] = toolchain.get_output() + memap_table
             cur_result["result"] = "OK"
-            cur_result["memory_usage"] = memap_instance.mem_report
+            cur_result["memory_usage"] = (memap_instance.mem_report
+                                          if memap_instance is not None else None)
             cur_result["bin"] = res
             cur_result["elf"] = splitext(res)[0] + ".elf"
             cur_result.update(toolchain.report)

@@ -52,7 +52,8 @@
 #elif defined(TARGET_STM32F303VC)
 #define INITIAL_SP              (0x2000A000UL)
 
-#elif defined(TARGET_STM32L432KC)
+#elif defined(TARGET_STM32L432KC) ||\
+      defined (TARGET_STM32L433RC)
 #define INITIAL_SP              (0x20010000UL)
 
 #elif (defined(TARGET_STM32F303RE) ||\
@@ -66,6 +67,7 @@
 #elif (defined(TARGET_STM32F401RE) ||\
        defined(TARGET_STM32L475VG) ||\
        defined(TARGET_STM32L476RG) ||\
+       defined(TARGET_STM32L476JG) ||\
        defined(TARGET_STM32L476VG) ||\
        defined(TARGET_STM32L486RG))
 #define INITIAL_SP              (0x20018000UL)
@@ -74,8 +76,6 @@
        defined(TARGET_STM32F405RG) ||\
        defined(TARGET_STM32F407VG) ||\
        defined(TARGET_STM32F411RE) ||\
-       defined(TARGET_STM32F437II) ||\
-       defined(TARGET_STM32F439II) ||\
        defined(TARGET_STM32F446RE) ||\
        defined(TARGET_STM32F446VE) ||\
        defined(TARGET_STM32F446ZE))
@@ -93,7 +93,8 @@
        defined(TARGET_STM32F469NI) ||\
        defined(TARGET_STM32F746NG) ||\
        defined(TARGET_STM32F746ZG) ||\
-       defined(TARGET_STM32F756ZG))
+       defined(TARGET_STM32F756ZG) ||\
+       defined(TARGET_STM32L496ZG))
 #define INITIAL_SP              (0x20050000UL)
 
 #elif (defined(TARGET_STM32F767ZI) ||\

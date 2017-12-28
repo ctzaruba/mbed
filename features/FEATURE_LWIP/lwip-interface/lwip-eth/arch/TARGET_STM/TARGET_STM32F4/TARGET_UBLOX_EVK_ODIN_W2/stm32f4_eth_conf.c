@@ -19,7 +19,7 @@
 void _eth_config_mac(ETH_HandleTypeDef *heth)
 {
     ETH_MACInitTypeDef macconf =
-        {
+    {
         .Watchdog = ETH_WATCHDOG_ENABLE,
         .Jabber = ETH_JABBER_ENABLE,
         .InterFrameGap = ETH_INTERFRAMEGAP_96BIT,
@@ -48,8 +48,8 @@ void _eth_config_mac(ETH_HandleTypeDef *heth)
         .ReceiveFlowControl = ETH_RECEIVEFLOWCONTROL_DISABLE,
         .TransmitFlowControl = ETH_TRANSMITFLOWCONTROL_DISABLE,
         .VLANTagComparison = ETH_VLANTAGCOMPARISON_16BIT,
-        .VLANTagIdentifier = 0x0U,
-        };
+        .VLANTagIdentifier = 0x0U
+    };
 
     if (heth->Init.ChecksumMode == ETH_CHECKSUM_BY_HARDWARE) {
         macconf.ChecksumOffload = ETH_CHECKSUMOFFLAOD_ENABLE;
