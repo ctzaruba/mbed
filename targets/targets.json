@@ -30,7 +30,7 @@
         "mbed-trace.enable": 1,
         "debug-trace": "true",
         "nanostack.configuration":"lowpan_border_router",
-        "macros": ["USB_STM_HAL","CMSIS_VECTAB_VIRTUAL", "CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"cmsis_nvic.h\"", "BYZANCE_APP_START=0x08010000", "BYZANCE_USE_ETH_HEAP", "DEVICE_SERIAL_ASYNCH=1","MBEDTLS_USER_CONFIG_FILE=\"mbedtls_entropy_config.h\""],
+        "macros": ["USB_STM_HAL","CMSIS_VECTAB_VIRTUAL", "CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"cmsis_nvic.h\"", "BYZANCE_APP_START=0x08010000", "BYZANCE_USE_ETH_HEAP", "DEVICE_SERIAL_ASYNCH=1","MBEDTLS_USER_CONFIG_FILE=\"mbedtls_entropy_config.h\"", "BYZANCE_USE_NAT64"],
         "config": {
             "clock_source": {
                 "help": "Mask value : USE_PLL_HSE_EXTC | USE_PLL_HSE_XTAL | USE_PLL_HSI",
