@@ -9,7 +9,6 @@
 
 #include "arm_hal_phy.h"
 #include "eth_arch.h"
-#include "nat64_dri.h"
 
 // Check for LWIP having Ethernet enabled
 #if LWIP_ARP || LWIP_ETHERNET
@@ -31,14 +30,6 @@
 #define USE_PHY_LAN8742 1
 
 //#define USE_PHY_DP8384 1
-
-#if defined(USE_NAT64)
-struct netif *my_netif;
-static phy_device_driver_s eth_device_driver;
-static int8_t eth_interface_id = -1;
-static void (*driver_readiness_status_callback)(uint8_t, int8_t) = 0;
-
-#endif /* USE_NAT64 */
 
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
@@ -153,8 +144,7 @@ void ETH_IRQHandler(void)
  */
 static void _eth_arch_low_level_init(struct netif *netif)
 {
-    my_netif=netif;
-
+    
     /* Init ETH */
     uint8_t MACAddr[6];
     EthHandle.Instance = ETH;
@@ -321,170 +311,6 @@ static void _eth_arch_low_level_init(struct netif *netif)
 #endif
 }
 
-#if defined(USE_NAT64)
-/*
- * this function is called by stm32_tun_phy_tx, it should
- * - check packet integrity
- * - convert it from IPv6 to IPv4
- * - create NAT64 row in table
- * - create pbuf stucture that is compatible with lwip
- * - build packet to pbuf structure
- * - send it to lwip with original lwip function _eth_arch_netif_output_ipv4 (which should also make ARP requests etc.)
- * - call callbacks to app with status
- */
-static int8_t stm32_eth_send(uint8_t *data_ptr, uint16_t data_len)
-{
-    /*Sanity Check*/
-    if (data_len > ETH_MAX_ETH_PAYLOAD) {
-        return -1;
-    }
-    /* Setup transfer */
-    ip4_addr_t dest_ip;
-    int8_t ret = nat64_convert_6to4(data_ptr,&data_len,&dest_ip,my_netif->ip_addr);
-    if(ret==-2){
-        driver_readiness_status_callback(NAT64_FULL, eth_interface_id);
-        return -1;
-    }else if(ret==-1){	//packet is not to NAT
-    	return -1;
-    }else{
-        struct pbuf *mybuf;
-        mybuf = pbuf_alloc(PBUF_TRANSPORT,data_len,PBUF_RAM);
-        memcpy(mybuf->payload,data_ptr,data_len);
-        mybuf->tot_len=data_len;
-        mybuf->len=data_len;
-        ret = _eth_arch_netif_output_ipv4(my_netif,mybuf,&dest_ip);
-        if(ret != ERR_OK){
-        	driver_readiness_status_callback(NAT64_SEND_ETH_FAIL, eth_interface_id);
-        }else{
-        	driver_readiness_status_callback(NAT64_SEND_ETH_OK, eth_interface_id);
-        }
-        pbuf_free(mybuf);
-        mybuf = NULL;
-    }
-
-    return (ret == ERR_OK) ? 0 : -1;
-}
-
-
-int8_t stm32_tun_phy_tx(uint8_t *data_ptr, uint16_t data_len, uint8_t tx_handle,data_protocol_e data_flow)
-{
-	/*
-	 * this callback is called by backhaul api
-	 * to send data from lowpan to ethernet
-	 */
-    int retval = -1;
-
-    if(data_len >= ENET_HDR_LEN){
-        retval = stm32_eth_send(data_ptr, data_len);
-    }
-
-    (void)data_flow;
-    (void)tx_handle;
-
-   return retval;
-}
-
-static int8_t stm32_eth_phy_interface_state_control(phy_interface_state_e state, uint8_t not_required)
-{
-	/* we dont use state control
-	 * tunneling driver has not any hardware feature to be controled
-	 */
-    switch(state){
-        case PHY_INTERFACE_DOWN:
-            break;
-        case PHY_INTERFACE_UP:
-            break;
-        case PHY_INTERFACE_RESET:
-            break;
-        case PHY_INTERFACE_SNIFFER_STATE:
-            /*TODO Allow promiscuous state here*/
-            break;
-        case PHY_INTERFACE_RX_ENERGY_STATE:
-            /*Just to get rid of compiler warning*/
-            break;
-
-    }
-    (void)not_required;
-
-    return 0;
-}
-
-static int8_t stm32_eth_phy_address_write(phy_address_type_e address_type, uint8_t *address_ptr)
-{
-	/*
-	 * this is to set MAC address
-	 * it actually does nothing - tunneling driver doesnt need MAC adress
-	 * real eth driver uses its own address
-	 */
-    int8_t retval = 0;
-
-    switch(address_type){
-        case PHY_MAC_48BIT:
-        	//stm32_set_mac_48bit(address_ptr); /* betzw - WAS: stm32_eth_set_address(address_ptr);
-        	                                    /* But once initialized, we cannot change MAC address in the driver!?!
-        	 	 	 	 	 	 	 	 	   */
-            break;
-        case PHY_MAC_64BIT:
-        case PHY_MAC_16BIT:
-        case PHY_MAC_PANID:
-            retval=-1;
-            break;
-    }
-
-    return retval;
-}
-
-static uint8_t eth_driver_enabled = 0;
-
-int8_t arm_tun_phy_device_register(uint8_t *mac_ptr, void (*driver_status_cb)(uint8_t, int8_t))
-{
-    if (eth_interface_id < 0) {
-
-        eth_device_driver.PHY_MAC = mac_ptr;
-        eth_device_driver.address_write = &stm32_eth_phy_address_write;
-
-        eth_device_driver.driver_description = (const char*) "ETH";
-        eth_device_driver.link_type = PHY_LINK_TUN;
-        eth_device_driver.phy_MTU = ((uint32_t)1500U);
-        eth_device_driver.phy_header_length = 0;
-        eth_device_driver.phy_tail_length = 0;
-        eth_device_driver.state_control = &stm32_eth_phy_interface_state_control;
-        eth_device_driver.tx = &stm32_tun_phy_tx;
-        eth_device_driver.phy_rx_cb = NULL;
-        eth_device_driver.phy_tx_done_cb = NULL;
-        eth_interface_id = arm_net_phy_register(&eth_device_driver);
-        driver_readiness_status_callback = driver_status_cb;
-        
-        if (eth_interface_id < 0){
-            EMAC_DEBUG("Ten Driver failed to register with Stack. RetCode=%i", eth_driver_enabled);
-            driver_readiness_status_callback(0, eth_interface_id);
-            return eth_interface_id;
-        }
-        eth_driver_enabled = 1;
-    }
-    //driver_readiness_status_callback(true, eth_interface_id);
-    nat64_init_udp_table();
-    nat64_init_tcp_table();
-    return eth_interface_id;
-
-/*
-    if (!eth_driver_enabled) {
-    	stm32_eth_arch_low_level_init();
-#if !DEVICE_EMAC
-        stm32_eth_arch_enable_interrupts();
-#endif
-        eth_driver_enabled = 1;
-        driver_readiness_status_callback(link_currently_up, eth_interface_id);
-#ifdef MBED_CONF_RTOS_PRESENT
-        Eth_IRQ_Thread_Create();
-#endif
-        eventOS_timeout_ms(PHY_LinkStatus_Task, 500, NULL);
-    }
-    */
-}
-
-
-#endif /* USE_NAT64 */
 
 /**
  * This function should do the actual transmission of the packet. The packet is
@@ -670,8 +496,6 @@ static void _eth_arch_rx_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
     struct pbuf    *p;
-    static uint8_t bufpo[1500];		//buffer for lowpan
-    static bool lock=0;
 
 	while (1) {
 
@@ -679,36 +503,9 @@ static void _eth_arch_rx_task(void *arg)
 
 		p = _eth_arch_low_level_input(netif);
 		if (p != NULL) {
-			NAT64row *row = nat64_check(p);
-
-			//should it be sent to lowpan?
-			if(row==NULL){
-				//not to NAT64 - this is original code
-				if (netif->input(p, netif) != ERR_OK) {
-					pbuf_free(p);
-					p = NULL;
-				}
-
-			//end of original code
-			} else {
-
-				//it should be sent to lowpan
-				uint16_t len=p->len;		//get data and len from pbuf
-				memcpy(bufpo, p->payload, p->len);
-				pbuf_free(p);				//free lwip pbuf
+			if (netif->input(p, netif) != ERR_OK) {
+				pbuf_free(p);
 				p = NULL;
-				nat64_convert_4to6(row, bufpo, &len);	//convert it
-
-				if(eth_device_driver.phy_rx_cb){
-					int8_t ret;					//and send it to lowpan
-					//this funtion probably blocks until it buffers data so we dont have to lock local buffer
-					ret = eth_device_driver.phy_rx_cb(bufpo, len, 0xff, 0, eth_interface_id);
-					if(ret != 0){				//and call callbacks to the app about send status
-						driver_readiness_status_callback(NAT64_SEND_LOWPAN_FAIL, eth_interface_id);
-					} else {
-						driver_readiness_status_callback(NAT64_SEND_LOWPAN_OK, eth_interface_id);
-					}
-				}
 			}
 		}
 	}
