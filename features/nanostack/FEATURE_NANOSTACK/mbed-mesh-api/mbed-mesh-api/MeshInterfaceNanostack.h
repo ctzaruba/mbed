@@ -85,6 +85,7 @@ protected:
     uint8_t eui64[8];
     char ip_addr_str[40];
     char mac_addr_str[24];
+    mesh_connection_status_t conn_stat;
     Semaphore connect_semaphore;
 };
 

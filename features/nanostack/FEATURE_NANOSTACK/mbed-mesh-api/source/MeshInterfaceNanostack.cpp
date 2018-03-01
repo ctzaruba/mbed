@@ -45,9 +45,8 @@ void MeshInterfaceNanostack::mesh_network_handler(mesh_connection_status_t statu
 {
     nanostack_lock();
 
-    if (status == MESH_CONNECTED) {
-        connect_semaphore.release();
-    }
+    conn_stat = status;
+    connect_semaphore.release();
 
     nanostack_unlock();
 }

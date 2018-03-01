@@ -31,11 +31,7 @@ nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
 	   return map_mesh_error(status);
    }
 
-   status = mesh_connect();
-   if (status != MESH_ERROR_NONE) {
-	   nanostack_unlock();
-	   return map_mesh_error(status);
-   }
+
 
    // Release mutex before blocking
    nanostack_unlock();
@@ -52,14 +48,22 @@ nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
 
 int LoWPANNDInterface::connect()
 {
-
-
+	static bool connect_called = 0;
+	if(!connect_called){
+		nanostack_lock();
+		mesh_connect();
+		nanostack_unlock();
+		connect_called = 1;
+	}
     int32_t count = connect_semaphore.wait(500);
 
     if (count <= 0) {
         return NSAPI_ERROR_NO_CONNECTION; // sort of...
     }
-    return 0;
+    if(conn_stat == MESH_CONNECTED){
+    	return 0;
+    }
+    return NSAPI_ERROR_NO_CONNECTION;
 
 }
 
@@ -139,4 +143,8 @@ bool LoWPANNDInterface::getRouterIpAddress(char *address, int8_t len)
         return true;
     }
     return false;
+}
+
+void LoWPANNDInterface::set_credentials(char *name, char key[16]){
+	nd_tasklet_set_credentials(name, key);
 }
