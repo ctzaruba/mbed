@@ -35,39 +35,48 @@
 static int fat_error_remap(FRESULT res)
 {
     switch(res) {
-        case FR_OK:                     /* (0) Succeeded */
-            return 0;                   /* no error */
-        case FR_DISK_ERR:               /* (1) A hard error occurred in the low level disk I/O layer */
-        case FR_NOT_READY:              /* (3) The physical drive cannot work */
-            return -EIO;                /* I/O error */
-        case FR_NO_FILE:                /* (4) Could not find the file */
-        case FR_NO_PATH:                /* (5) Could not find the path */
-        case FR_INVALID_NAME:           /* (6) The path name format is invalid */
-        case FR_INVALID_DRIVE:          /* (11) The logical drive number is invalid */
-        case FR_NO_FILESYSTEM:          /* (13) There is no valid FAT volume */
-            return -ENOENT;             /* No such file or directory */
-        case FR_DENIED:                 /* (7) Access denied due to prohibited access or directory full */
-            return -EACCES;             /* Permission denied */
-        case FR_EXIST:                  /* (8) Access denied due to prohibited access */
-            return -EEXIST;             /* File exists */
-        case FR_WRITE_PROTECTED:        /* (10) The physical drive is write protected */
-        case FR_LOCKED:                 /* (16) The operation is rejected according to the file sharing policy */
-            return -EACCES;             /* Permission denied */
-        case FR_INVALID_OBJECT:         /* (9) The file/directory object is invalid */
-            return -EFAULT;             /* Bad address */
-        case FR_NOT_ENABLED:            /* (12) The volume has no work area */
-            return -ENXIO;              /* No such device or address */
-        case FR_NOT_ENOUGH_CORE:        /* (17) LFN working buffer could not be allocated */
-            return -ENOMEM;             /* Not enough space */
-        case FR_TOO_MANY_OPEN_FILES:    /* (18) Number of open files > _FS_LOCK */
-            return -ENFILE;             /* Too many open files in system */
-        case FR_INVALID_PARAMETER:      /* (19) Given parameter is invalid */
-            return -ENOEXEC;            /* Exec format error */
-        case FR_INT_ERR:                /* (2) Assertion failed */
-        case FR_MKFS_ABORTED:           /* (14) The f_mkfs() aborted due to any parameter error */
-        case FR_TIMEOUT:                /* (15) Could not get a grant to access the volume within defined period */
-        default:                        /* Bad file number */
+        case FR_OK:                   // (0) Succeeded
+            return 0;
+        case FR_DISK_ERR:             // (1) A hard error occurred in the low level disk I/O layer
+            return -EIO;
+        case FR_INT_ERR:              // (2) Assertion failed
+            return -1;
+        case FR_NOT_READY:            // (3) The physical drive cannot work
+            return -EIO;
+        case FR_NO_FILE:              // (4) Could not find the file
+            return -ENOENT;
+        case FR_NO_PATH:              // (5) Could not find the path
+            return -ENOTDIR;
+        case FR_INVALID_NAME:         // (6) The path name format is invalid
+            return -EINVAL;
+        case FR_DENIED:               // (7) Access denied due to prohibited access or directory full
+            return -EACCES;
+        case FR_EXIST:                // (8) Access denied due to prohibited access
+            return -EEXIST;
+        case FR_INVALID_OBJECT:       // (9) The file/directory object is invalid
             return -EBADF;
+        case FR_WRITE_PROTECTED:      // (10) The physical drive is write protected
+            return -EACCES;
+        case FR_INVALID_DRIVE:        // (11) The logical drive number is invalid
+            return -ENODEV;
+        case FR_NOT_ENABLED:          // (12) The volume has no work area
+            return -ENODEV;
+        case FR_NO_FILESYSTEM:        // (13) There is no valid FAT volume
+            return -EINVAL;
+        case FR_MKFS_ABORTED:         // (14) The f_mkfs() aborted due to any problem
+            return -EIO;
+        case FR_TIMEOUT:              // (15) Could not get a grant to access the volume within defined period
+            return -ETIMEDOUT;
+        case FR_LOCKED:               // (16) The operation is rejected according to the file sharing policy
+            return -EBUSY;
+        case FR_NOT_ENOUGH_CORE:      // (17) LFN working buffer could not be allocated
+            return -ENOMEM;
+        case FR_TOO_MANY_OPEN_FILES:  // (18) Number of open files > FF_FS_LOCK
+            return -ENFILE;
+        case FR_INVALID_PARAMETER:    // (19) Given parameter is invalid
+            return -EINVAL;
+        default:
+            return -res;
     }
 }
 
@@ -131,7 +140,7 @@ static Deferred<const char*> fat_path_prefix(int id, const char *path)
 ////// Disk operations //////
 
 // Global access to block device from FAT driver
-static BlockDevice *_ffs[_VOLUMES] = {0};
+static BlockDevice *_ffs[FF_VOLUMES] = {0};
 static SingletonPtr<PlatformMutex> _ffs_mutex;
 
 
@@ -167,7 +176,7 @@ static WORD disk_get_sector_size(BYTE pdrv)
         ssize = 512;
     }
 
-    MBED_ASSERT(ssize >= _MIN_SS && ssize <= _MAX_SS);
+    MBED_ASSERT(ssize >= FF_MIN_SS && ssize <= FF_MAX_SS);
     MBED_ASSERT(_ffs[pdrv]->get_read_size() <= _ffs[pdrv]->get_erase_size());
     MBED_ASSERT(_ffs[pdrv]->get_program_size() <= _ffs[pdrv]->get_erase_size());
     return ssize;
@@ -196,7 +205,9 @@ DRESULT disk_read(BYTE pdrv, BYTE *buff, DWORD sector, UINT count)
 {
     debug_if(FFS_DBG, "disk_read(sector %d, count %d) on pdrv [%d]\n", sector, count, pdrv);
     DWORD ssize = disk_get_sector_size(pdrv);
-    int err = _ffs[pdrv]->read(buff, sector*ssize, count*ssize);
+    bd_addr_t addr = (bd_addr_t)sector*ssize;
+    bd_size_t size = (bd_size_t)count*ssize;
+    int err = _ffs[pdrv]->read(buff, addr, size);
     return err ? RES_PARERR : RES_OK;
 }
 
@@ -204,12 +215,14 @@ DRESULT disk_write(BYTE pdrv, const BYTE *buff, DWORD sector, UINT count)
 {
     debug_if(FFS_DBG, "disk_write(sector %d, count %d) on pdrv [%d]\n", sector, count, pdrv);
     DWORD ssize = disk_get_sector_size(pdrv);
-    int err = _ffs[pdrv]->erase(sector*ssize, count*ssize);
+    bd_addr_t addr = (bd_addr_t)sector*ssize;
+    bd_size_t size = (bd_size_t)count*ssize;
+    int err = _ffs[pdrv]->erase(addr, size);
     if (err) {
         return RES_PARERR;
     }
 
-    err = _ffs[pdrv]->program(buff, sector*ssize, count*ssize);
+    err = _ffs[pdrv]->program(buff, addr, size);
     if (err) {
         return RES_PARERR;
     }
@@ -250,7 +263,9 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
             } else {
                 DWORD *sectors = (DWORD*)buff;
                 DWORD ssize = disk_get_sector_size(pdrv);
-                int err = _ffs[pdrv]->trim(sectors[0]*ssize, (sectors[1]-sectors[0]+1)*ssize);
+                bd_addr_t addr = (bd_addr_t)sectors[0]*ssize;
+                bd_size_t size = (bd_size_t)(sectors[1]-sectors[0]+1)*ssize;
+                int err = _ffs[pdrv]->trim(addr, size);
                 return err ? RES_PARERR : RES_OK;
             }
     }
@@ -275,19 +290,21 @@ FATFileSystem::~FATFileSystem()
     unmount();
 }
 
-int FATFileSystem::mount(BlockDevice *bd) {
+int FATFileSystem::mount(BlockDevice *bd)
+{
     // requires duplicate definition to allow virtual overload to work
     return mount(bd, true);
 }
 
-int FATFileSystem::mount(BlockDevice *bd, bool mount) {
+int FATFileSystem::mount(BlockDevice *bd, bool mount)
+{
     lock();
     if (_id != -1) {
         unlock();
         return -EINVAL;
     }
 
-    for (int i = 0; i < _VOLUMES; i++) {
+    for (int i = 0; i < FF_VOLUMES; i++) {
         if (!_ffs[i]) {
             _id = i;
             _ffs[_id] = bd;
@@ -322,7 +339,8 @@ int FATFileSystem::unmount()
 
 /* See http://elm-chan.org/fsw/ff/en/mkfs.html for details of f_mkfs() and
  * associated arguments. */
-int FATFileSystem::format(BlockDevice *bd, bd_size_t cluster_size) {
+int FATFileSystem::format(BlockDevice *bd, bd_size_t cluster_size)
+{
     FATFileSystem fs;
     int err = fs.mount(bd, false);
     if (err) {
@@ -331,7 +349,7 @@ int FATFileSystem::format(BlockDevice *bd, bd_size_t cluster_size) {
 
     // Logical drive number, Partitioning rule, Allocation unit size (bytes per cluster)
     fs.lock();
-    FRESULT res = f_mkfs(fs._fsid, 1, cluster_size);
+    FRESULT res = f_mkfs(fs._fsid, FM_ANY | FM_SFD, cluster_size, NULL, 0);
     fs.unlock();
     if (res != FR_OK) {
         return fat_error_remap(res);
@@ -345,7 +363,8 @@ int FATFileSystem::format(BlockDevice *bd, bd_size_t cluster_size) {
     return 0;
 }
 
-int FATFileSystem::reformat(BlockDevice *bd, int allocation_unit) {
+int FATFileSystem::reformat(BlockDevice *bd, int allocation_unit)
+{
     lock();
     if (_id != -1) {
         if (!bd) {
@@ -375,7 +394,8 @@ int FATFileSystem::reformat(BlockDevice *bd, int allocation_unit) {
     return err;
 }
 
-int FATFileSystem::remove(const char *path) {
+int FATFileSystem::remove(const char *path)
+{
     Deferred<const char*> fpath = fat_path_prefix(_id, path);
 
     lock();
@@ -388,7 +408,8 @@ int FATFileSystem::remove(const char *path) {
     return fat_error_remap(res);
 }
 
-int FATFileSystem::rename(const char *oldpath, const char *newpath) {
+int FATFileSystem::rename(const char *oldpath, const char *newpath)
+{
     Deferred<const char*> oldfpath = fat_path_prefix(_id, oldpath);
     Deferred<const char*> newfpath = fat_path_prefix(_id, newpath);
 
@@ -402,7 +423,8 @@ int FATFileSystem::rename(const char *oldpath, const char *newpath) {
     return fat_error_remap(res);
 }
 
-int FATFileSystem::mkdir(const char *path, mode_t mode) {
+int FATFileSystem::mkdir(const char *path, mode_t mode)
+{
     Deferred<const char*> fpath = fat_path_prefix(_id, path);
 
     lock();
@@ -415,7 +437,8 @@ int FATFileSystem::mkdir(const char *path, mode_t mode) {
     return fat_error_remap(res);
 }
 
-int FATFileSystem::stat(const char *path, struct stat *st) {
+int FATFileSystem::stat(const char *path, struct stat *st)
+{
     Deferred<const char*> fpath = fat_path_prefix(_id, path);
 
     lock();
@@ -442,17 +465,49 @@ int FATFileSystem::stat(const char *path, struct stat *st) {
     return 0;
 }
 
-void FATFileSystem::lock() {
+int FATFileSystem::statvfs(const char *path, struct statvfs *buf)
+{
+
+    memset(buf, 0, sizeof(struct statvfs));
+    FATFS *fs;
+    DWORD fre_clust;
+
+    lock();
+    FRESULT res = f_getfree(_fsid, &fre_clust, &fs);
+    if (res != FR_OK) {
+        unlock();
+        return fat_error_remap(res);
+    }
+
+    buf->f_bsize = fs->ssize;
+    buf->f_frsize = fs->ssize;
+    buf->f_blocks = (fs->n_fatent - 2) * fs->csize;
+    buf->f_bfree = fre_clust * fs->csize;
+    buf->f_bavail = buf->f_bfree;
+#if FF_USE_LFN
+    buf->f_namemax = FF_LFN_BUF;
+#else
+    buf->f_namemax = FF_SFN_BUF;
+#endif
+
+    unlock();
+    return 0;
+}
+
+void FATFileSystem::lock()
+{
     _ffs_mutex->lock();
 }
 
-void FATFileSystem::unlock() {
+void FATFileSystem::unlock()
+{
     _ffs_mutex->unlock();
 }
 
 
 ////// File operations //////
-int FATFileSystem::file_open(fs_file_t *file, const char *path, int flags) {
+int FATFileSystem::file_open(fs_file_t *file, const char *path, int flags)
+{
     debug_if(FFS_DBG, "open(%s) on filesystem [%s], drv [%s]\n", path, getName(), _id);
 
     FIL *fh = new FIL;
@@ -467,12 +522,17 @@ int FATFileSystem::file_open(fs_file_t *file, const char *path, int flags) {
     } else {
         openmode = FA_READ;
     }
+
     if (flags & O_CREAT) {
         if (flags & O_TRUNC) {
             openmode |= FA_CREATE_ALWAYS;
         } else {
             openmode |= FA_OPEN_ALWAYS;
         }
+    }
+
+    if (flags & O_APPEND) {
+        openmode |= FA_OPEN_APPEND;
     }
 
     lock();
@@ -485,16 +545,14 @@ int FATFileSystem::file_open(fs_file_t *file, const char *path, int flags) {
         return fat_error_remap(res);
     }
 
-    if (flags & O_APPEND) {
-        f_lseek(fh, fh->fsize);
-    }
     unlock();
 
     *file = fh;
     return 0;
 }
 
-int FATFileSystem::file_close(fs_file_t file) {
+int FATFileSystem::file_close(fs_file_t file)
+{
     FIL *fh = static_cast<FIL*>(file);
 
     lock();
@@ -505,7 +563,8 @@ int FATFileSystem::file_close(fs_file_t file) {
     return fat_error_remap(res);
 }
 
-ssize_t FATFileSystem::file_read(fs_file_t file, void *buffer, size_t len) {
+ssize_t FATFileSystem::file_read(fs_file_t file, void *buffer, size_t len)
+{
     FIL *fh = static_cast<FIL*>(file);
 
     lock();
@@ -521,7 +580,8 @@ ssize_t FATFileSystem::file_read(fs_file_t file, void *buffer, size_t len) {
     }
 }
 
-ssize_t FATFileSystem::file_write(fs_file_t file, const void *buffer, size_t len) {
+ssize_t FATFileSystem::file_write(fs_file_t file, const void *buffer, size_t len)
+{
     FIL *fh = static_cast<FIL*>(file);
 
     lock();
@@ -537,7 +597,8 @@ ssize_t FATFileSystem::file_write(fs_file_t file, const void *buffer, size_t len
     }
 }
 
-int FATFileSystem::file_sync(fs_file_t file) {
+int FATFileSystem::file_sync(fs_file_t file)
+{
     FIL *fh = static_cast<FIL*>(file);
 
     lock();
@@ -550,14 +611,15 @@ int FATFileSystem::file_sync(fs_file_t file) {
     return fat_error_remap(res);
 }
 
-off_t FATFileSystem::file_seek(fs_file_t file, off_t offset, int whence) {
+off_t FATFileSystem::file_seek(fs_file_t file, off_t offset, int whence)
+{
     FIL *fh = static_cast<FIL*>(file);
 
     lock();
     if (whence == SEEK_END) {
-        offset += fh->fsize;
+        offset += f_size(fh);
     } else if(whence==SEEK_CUR) {
-        offset += fh->fptr;
+        offset += f_tell(fh);
     }
 
     FRESULT res = f_lseek(fh, offset);
@@ -572,21 +634,23 @@ off_t FATFileSystem::file_seek(fs_file_t file, off_t offset, int whence) {
     }
 }
 
-off_t FATFileSystem::file_tell(fs_file_t file) {
+off_t FATFileSystem::file_tell(fs_file_t file)
+{
     FIL *fh = static_cast<FIL*>(file);
 
     lock();
-    off_t res = fh->fptr;
+    off_t res = f_tell(fh);
     unlock();
 
     return res;
 }
 
-off_t FATFileSystem::file_size(fs_file_t file) {
+off_t FATFileSystem::file_size(fs_file_t file)
+{
     FIL *fh = static_cast<FIL*>(file);
 
     lock();
-    off_t res = fh->fsize;
+    off_t res = f_size(fh);
     unlock();
 
     return res;
@@ -594,7 +658,8 @@ off_t FATFileSystem::file_size(fs_file_t file) {
 
 
 ////// Dir operations //////
-int FATFileSystem::dir_open(fs_dir_t *dir, const char *path) {
+int FATFileSystem::dir_open(fs_dir_t *dir, const char *path)
+{
     FATFS_DIR *dh = new FATFS_DIR;
     Deferred<const char*> fpath = fat_path_prefix(_id, path);
 
@@ -612,7 +677,8 @@ int FATFileSystem::dir_open(fs_dir_t *dir, const char *path) {
     return 0;
 }
 
-int FATFileSystem::dir_close(fs_dir_t dir) {
+int FATFileSystem::dir_close(fs_dir_t dir)
+{
     FATFS_DIR *dh = static_cast<FATFS_DIR*>(dir);
 
     lock();
@@ -623,14 +689,10 @@ int FATFileSystem::dir_close(fs_dir_t dir) {
     return fat_error_remap(res);
 }
 
-ssize_t FATFileSystem::dir_read(fs_dir_t dir, struct dirent *ent) {
+ssize_t FATFileSystem::dir_read(fs_dir_t dir, struct dirent *ent)
+{
     FATFS_DIR *dh = static_cast<FATFS_DIR*>(dir);
     FILINFO finfo;
-
-#if _USE_LFN
-    finfo.lfname = ent->d_name;
-    finfo.lfsize = NAME_MAX;
-#endif // _USE_LFN
 
     lock();
     FRESULT res = f_readdir(dh, &finfo);
@@ -644,41 +706,59 @@ ssize_t FATFileSystem::dir_read(fs_dir_t dir, struct dirent *ent) {
 
     ent->d_type = (finfo.fattrib & AM_DIR) ? DT_DIR : DT_REG;
 
-#if _USE_LFN
+#if FF_USE_LFN
     if (ent->d_name[0] == 0) {
         // No long filename so use short filename.
-        strncpy(ent->d_name, finfo.fname, NAME_MAX);
+        strncpy(ent->d_name, finfo.fname, FF_LFN_BUF);
     }
 #else
-    strncpy(end->d_name, finfo.fname, len);
+    strncpy(ent->d_name, finfo.fname, FF_SFN_BUF);
 #endif
 
     return 1;
 }
 
-void FATFileSystem::dir_seek(fs_dir_t dir, off_t offset) {
+void FATFileSystem::dir_seek(fs_dir_t dir, off_t offset)
+{
     FATFS_DIR *dh = static_cast<FATFS_DIR*>(dir);
+    off_t dptr = static_cast<off_t>(dh->dptr);
 
     lock();
-    dh->index = offset;
+
+    if (offset < dptr) {
+        f_rewinddir(dh);
+    }
+    while (dptr < offset) {
+        FILINFO finfo;
+        FRESULT res;
+
+        res = f_readdir(dh, &finfo);
+        if (res != FR_OK) {
+            break;
+        } else if (finfo.fname[0] == 0) {
+            break;
+        }
+    }
     unlock();
 }
 
-off_t FATFileSystem::dir_tell(fs_dir_t dir) {
+off_t FATFileSystem::dir_tell(fs_dir_t dir)
+{
     FATFS_DIR *dh = static_cast<FATFS_DIR*>(dir);
 
     lock();
-    off_t offset = dh->index;
+    off_t offset = dh->dptr;
     unlock();
 
     return offset;
 }
 
-void FATFileSystem::dir_rewind(fs_dir_t dir) {
+void FATFileSystem::dir_rewind(fs_dir_t dir)
+{
     FATFS_DIR *dh = static_cast<FATFS_DIR*>(dir);
 
     lock();
-    dh->index = 0;
+    f_rewinddir(dh);
     unlock();
 }
 

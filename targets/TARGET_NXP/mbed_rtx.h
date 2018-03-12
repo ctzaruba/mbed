@@ -50,7 +50,7 @@
 #define INITIAL_SP              (0x02009000UL)
 #endif
 
-#elif defined(TARGET_LPC1768)
+#elif defined(TARGET_LPC1768) || defined(TARGET_LPC1769)
 
 #ifndef INITIAL_SP
 #define INITIAL_SP              (0x10008000UL)
@@ -90,6 +90,12 @@
 
 #ifndef INITIAL_SP
 #define INITIAL_SP              (0x20028000UL)
+#endif
+
+#elif defined(TARGET_MIMXRT1050)
+
+#ifndef INITIAL_SP
+#define INITIAL_SP              (0x20020000UL)
 #endif
 
 #endif

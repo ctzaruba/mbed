@@ -38,7 +38,6 @@ public:
     virtual int disconnect();
     virtual bool getOwnIpAddress(char *address, int8_t len);
     bool getRouterIpAddress(char *address, int8_t len);
-    void set_credentials(char *name, char key[16]);
 private:
     mesh_error_t init();
     mesh_error_t mesh_connect();

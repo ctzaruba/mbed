@@ -7,63 +7,45 @@
 #include "ns_trace.h"
 #define TRACE_GROUP "nslp"
 
-/*
- * this function initiazes interface and connects to mesh network
- * it returns NSAPI_ERROR_DEVICE_ERROR in case of hardware problem
- */
-
 nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
 {
-
-	nsapi_error_t rc= MeshInterfaceNanostack::initialize(phy);
-    nanostack_lock();
-   if (register_phy() < 0) {
-	   nanostack_unlock();
-	   return NSAPI_ERROR_DEVICE_ERROR;
-   }
-
-   // After the RF is up, we can seed the random from it.
-   randLIB_seed_random();
-
-   mesh_error_t status = init();
-   if (status != MESH_ERROR_NONE) {
-	   nanostack_unlock();
-	   return map_mesh_error(status);
-   }
-
-
-
-   // Release mutex before blocking
-   nanostack_unlock();
-   return rc;
+    return MeshInterfaceNanostack::initialize(phy);
 }
-
-/*
- * this function does not really connect to the mesh
- * it just waits on the semafor for predefined time or
- * till it is released
- * in case of timeout, it returns error
- * in case of internal release it returns 0
- */
 
 int LoWPANNDInterface::connect()
 {
-	static bool connect_called = 0;
-	if(!connect_called){
-		nanostack_lock();
-		mesh_connect();
-		nanostack_unlock();
-		connect_called = 1;
-	}
-    int32_t count = connect_semaphore.wait(500);
+    nanostack_lock();
+
+    if (register_phy() < 0) {
+        nanostack_unlock();
+        return NSAPI_ERROR_DEVICE_ERROR;
+    }
+
+    // After the RF is up, we can seed the random from it.
+    randLIB_seed_random();
+
+    mesh_error_t status = init();
+    if (status != MESH_ERROR_NONE) {
+        nanostack_unlock();
+        return map_mesh_error(status);
+    }
+
+    status = mesh_connect();
+    if (status != MESH_ERROR_NONE) {
+        nanostack_unlock();
+        return map_mesh_error(status);
+    }
+
+    // Release mutex before blocking
+    nanostack_unlock();
+
+    // wait connection for ever
+    int32_t count = connect_semaphore.wait(osWaitForever);
 
     if (count <= 0) {
-        return NSAPI_ERROR_NO_CONNECTION; // sort of...
+        return NSAPI_ERROR_DHCP_FAILURE; // sort of...
     }
-    if(conn_stat == MESH_CONNECTED){
-    	return 0;
-    }
-    return NSAPI_ERROR_NO_CONNECTION;
+    return 0;
 
 }
 
@@ -143,8 +125,4 @@ bool LoWPANNDInterface::getRouterIpAddress(char *address, int8_t len)
         return true;
     }
     return false;
-}
-
-void LoWPANNDInterface::set_credentials(char *name, char key[16]){
-	nd_tasklet_set_credentials(name, key);
 }

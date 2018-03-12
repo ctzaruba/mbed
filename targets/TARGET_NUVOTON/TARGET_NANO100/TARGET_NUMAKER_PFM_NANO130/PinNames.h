@@ -102,13 +102,18 @@ typedef enum {
     D13 = PC_1,
     D14 = PC_8,
     D15 = PC_9,
-    
+
+    I2C_SCL = D15,
+    I2C_SDA = D14,
+        
     // NOTE: other board-specific naming
     // UART naming
     USBTX = PB_1,
     USBRX = PB_0,
     STDIO_UART_TX   = USBTX,
     STDIO_UART_RX   = USBRX,
+    SERIAL_TX = USBTX,
+    SERIAL_RX = USBRX,    
     // LED naming
     LED1 = PE_11,
     LED2 = PE_10,
@@ -118,8 +123,8 @@ typedef enum {
     LED_GREEN = LED1,
     LED_YELLOW = LED2,
     // Button naming
-    SW2 = PE_5,
-    SW3 = PE_6,
+    SW1 = PE_5,
+    SW2 = PE_6,
     
 } PinName;
 
