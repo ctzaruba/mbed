@@ -50,7 +50,8 @@ typedef enum {
     MESH_DISCONNECTED,              /*<! disconnected from network */
     MESH_BOOTSTRAP_START_FAILED,    /*<! error during bootstrap start */
     MESH_BOOTSTRAP_FAILED,          /*<! error in bootstrap */
-    MESH_BOOTSTRAP_STARTED          /*<! bootstrap started */
+    MESH_BOOTSTRAP_STARTED,         /*<! bootstrap started */
+    MESH_NO_BEACONS
 } mesh_connection_status_t;
 
 /*

@@ -23,7 +23,8 @@
 #include "include/nd_tasklet.h"
 #include "include/mesh_system.h"
 #include "ns_event_loop.h"
-#include "multicast_api.h"
+#include "cmsis_os2.h"
+
 
 // For tracing we need to define flag, have include and define group
 #define HAVE_DEBUG 1
@@ -85,17 +86,24 @@ void nd_tasklet_configure_and_connect_to_network(void);
 void nd_tasklet_trace_bootstrap_info(void);
 #endif
 
+static osMutexId_t credentials_mutex;
+static net_link_layer_psk_security_info_s psk_key_info ={
+   		0x01,
+   		{0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7, 0xa8, 0xa9, 0xaa, 0xab, 0xac, 0xad, 0xae, 0xaf}
+   };
+static char nwk_name[16];
+
 static void initialize_channel_list(void)
 {
-    uint32_t channel = MBED_CONF_MBED_MESH_API_6LOWPAN_ND_CHANNEL;
+    uint32_t channel = 1;//MBED_MESH_API_6LOWPAN_ND_CHANNEL;
 
     const int_fast8_t word_index = channel / 32;
     const int_fast8_t bit_index = channel % 32;
 
     memset(&tasklet_data_ptr->channel_list, 0, sizeof(tasklet_data_ptr->channel_list));
 
-    tasklet_data_ptr->channel_list.channel_page = (channel_page_e)MBED_CONF_MBED_MESH_API_6LOWPAN_ND_CHANNEL_PAGE;
-    tasklet_data_ptr->channel_list.channel_mask[0] = MBED_CONF_MBED_MESH_API_6LOWPAN_ND_CHANNEL_MASK;
+    tasklet_data_ptr->channel_list.channel_page = 2;//(channel_page_e)MBED_MESH_API_6LOWPAN_ND_CHANNEL_PAGE;
+    tasklet_data_ptr->channel_list.channel_mask[0] =1<<1;// MBED_MESH_API_6LOWPAN_ND_CHANNEL_MASK;
 
     if (channel > 0) {
         memset(&tasklet_data_ptr->channel_list.channel_mask, 0, sizeof(tasklet_data_ptr->channel_list.channel_mask));
@@ -104,9 +112,9 @@ static void initialize_channel_list(void)
 
     arm_nwk_set_channel_list(tasklet_data_ptr->network_interface_id, &tasklet_data_ptr->channel_list);
 
-    tr_debug("Channel: %ld", channel);
-    tr_debug("Channel page: %d", tasklet_data_ptr->channel_list.channel_page);
-    tr_debug("Channel mask: 0x%.8lx", tasklet_data_ptr->channel_list.channel_mask[word_index]);
+    //printf("Channel: %ld\n", channel);
+    //printf("Channel page: %d\n", tasklet_data_ptr->channel_list.channel_page);
+    //printf("Channel mask: %ld\n", tasklet_data_ptr->channel_list.channel_mask[word_index]);
 }
 
 /*
@@ -142,7 +150,7 @@ void nd_tasklet_main(arm_event_s *event)
                                        tasklet_data_ptr->node_main_tasklet_id);
 
             if (event->event_id == TIMER_EVENT_START_BOOTSTRAP) {
-                tr_debug("Restart bootstrap");
+                //printf("Restart bootstrap\n");
                 nd_tasklet_configure_and_connect_to_network();
             }
             break;
@@ -172,12 +180,12 @@ void nd_tasklet_main(arm_event_s *event)
 void nd_tasklet_parse_network_event(arm_event_s *event)
 {
     arm_nwk_interface_status_type_e status = (arm_nwk_interface_status_type_e) event->event_data;
-    tr_debug("app_parse_network_event() %d", status);
+    //printf("app_parse_network_event() %d\n", status);
     switch (status) {
         case ARM_NWK_BOOTSTRAP_READY:
             /* Network is ready and node is connected to Access Point */
             if (tasklet_data_ptr->tasklet_state != TASKLET_STATE_BOOTSTRAP_READY) {
-                tr_info("6LoWPAN ND bootstrap ready");
+               // //printf("info: 6LoWPAN ND bootstrap ready\n");
                 tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_READY;
                 nd_tasklet_trace_bootstrap_info();
                 nd_tasklet_network_state_changed(MESH_CONNECTED);
@@ -185,33 +193,33 @@ void nd_tasklet_parse_network_event(arm_event_s *event)
             break;
         case ARM_NWK_NWK_SCAN_FAIL:
             /* Link Layer Active Scan Fail, Stack is Already at Idle state */
-            tr_debug("Link Layer Scan Fail: No Beacons");
+            //printf("Link Layer Scan Fail: No Beacons\n");
+            nd_tasklet_network_state_changed(MESH_NO_BEACONS);
             tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_FAILED;
-            nd_tasklet_network_state_changed(MESH_DISCONNECTED);
             break;
         case ARM_NWK_IP_ADDRESS_ALLOCATION_FAIL:
             /* No ND Router at current Channel Stack is Already at Idle state */
-            tr_debug("ND Scan/ GP REG fail");
+            //printf("ND Scan/ GP REG fail\n");
+            nd_tasklet_network_state_changed(MESH_NO_BEACONS);
             tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_FAILED;
-            nd_tasklet_network_state_changed(MESH_DISCONNECTED);
             break;
         case ARM_NWK_NWK_CONNECTION_DOWN:
             /* Connection to Access point is lost wait for Scan Result */
-            tr_debug("ND/RPL scan new network");
+            //printf("ND/RPL scan new network\n");
+            nd_tasklet_network_state_changed(MESH_NO_BEACONS);
             tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_FAILED;
-            nd_tasklet_network_state_changed(MESH_DISCONNECTED);
             break;
         case ARM_NWK_NWK_PARENT_POLL_FAIL:
+        	nd_tasklet_network_state_changed(MESH_NO_BEACONS);
             tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_FAILED;
-            nd_tasklet_network_state_changed(MESH_DISCONNECTED);
             break;
         case ARM_NWK_AUHTENTICATION_FAIL:
-            tr_debug("Network authentication fail");
+            //printf("Network authentication fail\n");
+            nd_tasklet_network_state_changed(MESH_NO_BEACONS);
             tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_FAILED;
-            nd_tasklet_network_state_changed(MESH_DISCONNECTED);
             break;
         default:
-            tr_warn("Unknown event %d", status);
+            tr_warn("Unknown event %d\n", status);
             break;
     }
 
@@ -231,31 +239,43 @@ void nd_tasklet_parse_network_event(arm_event_s *event)
 void nd_tasklet_configure_and_connect_to_network(void)
 {
     int8_t status;
-    char *sec_mode;
+    //char *sec_mode;
 
     // configure bootstrap
     arm_nwk_interface_configure_6lowpan_bootstrap_set(
-        tasklet_data_ptr->network_interface_id, tasklet_data_ptr->mode,
+        tasklet_data_ptr->network_interface_id, NET_6LOWPAN_ROUTER,
         NET_6LOWPAN_ND_WITH_MLE);
+    /*
+    sec_mode = STR(MBED_MESH_API_6LOWPAN_ND_SECURITY_MODE);
 
-    sec_mode = STR(MBED_CONF_MBED_MESH_API_6LOWPAN_ND_SECURITY_MODE);
-
-    if (strcmp(sec_mode, "PSK") == 0) {
-        tr_debug("Using PSK security mode.");
+    if (strcmp(sec_mode, "PSK\n") == 0) {
+        //printf("Using PSK security mode.\n");
         tasklet_data_ptr->sec_mode = NET_SEC_MODE_PSK_LINK_SECURITY;
-        tasklet_data_ptr->psk_sec_info.key_id = MBED_CONF_MBED_MESH_API_6LOWPAN_ND_PSK_KEY_ID;
-        memcpy(tasklet_data_ptr->psk_sec_info.security_key, (const uint8_t[16])MBED_CONF_MBED_MESH_API_6LOWPAN_ND_PSK_KEY, 16);
+        tasklet_data_ptr->psk_sec_info.key_id = MBED_MESH_API_6LOWPAN_ND_PSK_KEY_ID;
+        memcpy(tasklet_data_ptr->psk_sec_info.security_key, (const uint8_t[16])MBED_MESH_API_6LOWPAN_ND_PSK_KEY, 16);
     } else {
-        tr_debug("Link-layer security NOT enabled.");
+        //printf("Link-layer security NOT enabled.\n");
         tasklet_data_ptr->sec_mode = NET_SEC_MODE_NO_LINK_SECURITY;
     }
-
+*/
     // configure link layer security
-    arm_nwk_link_layer_security_mode(
+
+    //printf("using key: ");
+    for(int i = 0; i<16; i++){
+    	//printf("%02x",psk_key_info.security_key[i]);
+    }
+    //printf("\n");
+    osMutexAcquire(credentials_mutex,osWaitForever);
+    status = arm_nwk_link_layer_security_mode(
         tasklet_data_ptr->network_interface_id,
-        tasklet_data_ptr->sec_mode,
+		NET_SEC_MODE_PSK_LINK_SECURITY,
         MBED_CONF_MBED_MESH_API_6LOWPAN_ND_SEC_LEVEL,
-        &tasklet_data_ptr->psk_sec_info);
+        &psk_key_info);
+
+    arm_nwk_6lowpan_link_nwk_id_filter_for_nwk_scan(
+            tasklet_data_ptr->network_interface_id, nwk_name);
+    osMutexRelease(credentials_mutex);
+    //printf("setting key returned\n");
 
     // configure scan parameters
     arm_nwk_6lowpan_link_scan_parameter_set(tasklet_data_ptr->network_interface_id, 5);
@@ -264,28 +284,19 @@ void nd_tasklet_configure_and_connect_to_network(void)
     initialize_channel_list();
 
     // Configure scan options (NULL disables filter)
-    arm_nwk_6lowpan_link_nwk_id_filter_for_nwk_scan(
-        tasklet_data_ptr->network_interface_id, NULL);
+
 
     arm_nwk_6lowpan_link_panid_filter_for_nwk_scan(
          tasklet_data_ptr->network_interface_id,
          MBED_CONF_MBED_MESH_API_6LOWPAN_ND_PANID_FILTER);
 
-    // Enable MPL by default
-    const uint8_t all_mpl_forwarders[16] = {0xff, 0x03, [15]=0xfc};
-    multicast_mpl_domain_subscribe(tasklet_data_ptr->network_interface_id,
-                                      all_mpl_forwarders,
-                                      MULTICAST_MPL_SEED_ID_DEFAULT,
-                                      NULL);
-
     status = arm_nwk_interface_up(tasklet_data_ptr->network_interface_id);
     if (status >= 0) {
         tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_STARTED;
-        tr_info("Start 6LoWPAN ND Bootstrap");
-        nd_tasklet_network_state_changed(MESH_BOOTSTRAP_STARTED);
+        //printf("Start 6LoWPAN ND Bootstrap\n");
     } else {
         tasklet_data_ptr->tasklet_state = TASKLET_STATE_BOOTSTRAP_FAILED;
-        tr_err("Bootstrap start failed, %d", status);
+        //printf("Bootstrap start failed, %d\n", status);
         nd_tasklet_network_state_changed(MESH_BOOTSTRAP_START_FAILED);
     }
 }
@@ -311,31 +322,31 @@ void nd_tasklet_trace_bootstrap_info()
     uint8_t temp_ipv6[16];
     if (arm_nwk_nd_address_read(tasklet_data_ptr->network_interface_id,
                                 &app_nd_address_info) != 0) {
-        tr_error("ND Address read fail");
+        //printf("ND Address read fail\n");
     } else {
-        tr_debug("ND Access Point: %s", trace_ipv6(app_nd_address_info.border_router));
-        tr_debug("ND Prefix 64: %s", trace_array(app_nd_address_info.prefix, 8));
+        //printf("ND Access Point: %s\n", trace_ipv6(app_nd_address_info.border_router));
+        //printf("ND Prefix 64: %s\n", trace_array(app_nd_address_info.prefix, 8));
 
         if (arm_net_address_get(tasklet_data_ptr->network_interface_id,
                                 ADDR_IPV6_GP, temp_ipv6) == 0) {
-            tr_debug("GP IPv6: %s", trace_ipv6(temp_ipv6));
+            //printf("GP IPv6: %s\n", trace_ipv6(temp_ipv6));
         }
     }
-
+    //printf("reading MAC\n");
     if (arm_nwk_mac_address_read(tasklet_data_ptr->network_interface_id,
                                  &app_link_address_info) != 0) {
-        tr_error("MAC Address read fail\n");
+        //printf("MAC Address read fail\n\n");
     } else {
         uint8_t temp[2];
         common_write_16_bit(app_link_address_info.mac_short,temp);
-        tr_debug("MAC 16-bit: %s", trace_array(temp, 2));
+        //printf("MAC 16-bit: %s\n", trace_array(temp, 2));
         common_write_16_bit(app_link_address_info.PANId, temp);
-        tr_debug("PAN ID: %s", trace_array(temp, 2));
-        tr_debug("MAC 64-bit: %s", trace_array(app_link_address_info.mac_long, 8));
-        tr_debug("IID (Based on MAC 64-bit address): %s", trace_array(app_link_address_info.iid_eui64, 8));
+        //printf("PAN ID: %s\n", trace_array(temp, 2));
+        //printf("MAC 64-bit: %s\n", trace_array(app_link_address_info.mac_long, 8));
+        //printf("IID (Based on MAC 64-bit address): %s\n", trace_array(app_link_address_info.iid_eui64, 8));
     }
 
-    tr_debug("Channel: %d", arm_net_get_current_channel(tasklet_data_ptr->network_interface_id));
+    //printf("Channel: %d\n", arm_net_get_current_channel(tasklet_data_ptr->network_interface_id));
 }
 #endif /* #define TRACE_ND_TASKLET */
 
@@ -347,7 +358,7 @@ int8_t nd_tasklet_get_ip_address(char *address, int8_t len)
     if ((len >= 40) && (0 == arm_net_address_get(
                             tasklet_data_ptr->network_interface_id, ADDR_IPV6_GP, binary_ipv6))) {
         ip6tos(binary_ipv6, address);
-        //tr_debug("IP address: %s", address);
+        //printf("IP address: %s\n", address);
         return 0;
     } else {
         return -1;
@@ -361,7 +372,7 @@ int8_t nd_tasklet_get_router_ip_address(char *address, int8_t len)
     if ((len >= 40) && (0 == arm_nwk_nd_address_read(
                             tasklet_data_ptr->network_interface_id, &nd_address))) {
         ip6tos(nd_address.border_router, address);
-        //tr_debug("Router IP address: %s", address);
+        //printf("Router IP address: %s\n", address);
         return 0;
     } else {
         return -1;
@@ -374,6 +385,7 @@ int8_t nd_tasklet_connect(mesh_interface_cb callback, int8_t nwk_interface_id)
     int8_t tasklet_id = tasklet_data_ptr->tasklet;
 
     if (tasklet_data_ptr->network_interface_id != INVALID_INTERFACE_ID) {
+    	//printf("invalid if\n");
         return -3;  // already connected to network
     }
 
@@ -386,7 +398,7 @@ int8_t nd_tasklet_connect(mesh_interface_cb callback, int8_t nwk_interface_id)
     tasklet_data_ptr->network_interface_id = nwk_interface_id;
     tasklet_data_ptr->tasklet_state = TASKLET_STATE_INITIALIZED;
 
-    tasklet_data_ptr->mode = MBED_CONF_MBED_MESH_API_6LOWPAN_ND_DEVICE_TYPE;
+    tasklet_data_ptr->mode =MBED_CONF_MBED_MESH_API_6LOWPAN_ND_DEVICE_TYPE;
     tasklet_data_ptr->sec_mode = NET_SEC_MODE_NO_LINK_SECURITY;
     //tasklet_data_ptr->psk_sec_info.key_id = 0;
 
@@ -396,10 +408,13 @@ int8_t nd_tasklet_connect(mesh_interface_cb callback, int8_t nwk_interface_id)
         if (tasklet_data_ptr->tasklet < 0) {
             // -1 handler already used by other tasklet
             // -2 memory allocation failure
+
             return tasklet_data_ptr->tasklet;
         }
+        //printf("creating ev\n");
         ns_event_loop_thread_start();
     } else {
+    	//printf("sending connect event\n");
         tasklet_data_ptr->tasklet = tasklet_id;
         mesh_system_send_connect_event(tasklet_data_ptr->tasklet);
     }
@@ -431,6 +446,13 @@ void nd_tasklet_init(void)
         tasklet_data_ptr->tasklet_state = TASKLET_STATE_CREATED;
         tasklet_data_ptr->network_interface_id = INVALID_INTERFACE_ID;
     }
+    const osMutexAttr_t Thread_Mutex_attr = {
+      "myThreadMutex",                          // human readable mutex name
+	  osMutexRecursive | osMutexPrioInherit | osMutexRobust,    // attr_bits
+      NULL,                                     // memory for control block
+      0U                                        // size for control block
+     };
+    credentials_mutex =  osMutexNew(&Thread_Mutex_attr);
 }
 
 int8_t nd_tasklet_network_init(int8_t device_id)
@@ -445,5 +467,13 @@ int8_t nd_tasklet_network_init(int8_t device_id)
         mac_api = ns_sw_mac_create(device_id, &storage_sizes);
     }
     return arm_nwk_interface_lowpan_init(mac_api, INTERFACE_NAME);
+}
+
+void nd_tasklet_set_credentials(const char *name, const char key[16]){
+	//printf("setting credentials\n");
+	osMutexAcquire(credentials_mutex,osWaitForever);
+	strcpy(nwk_name,name);
+	memcpy(psk_key_info.security_key,key,16);
+	osMutexRelease(credentials_mutex);
 }
 

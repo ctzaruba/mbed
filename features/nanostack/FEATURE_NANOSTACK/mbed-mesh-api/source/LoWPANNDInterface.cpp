@@ -126,3 +126,7 @@ bool LoWPANNDInterface::getRouterIpAddress(char *address, int8_t len)
     }
     return false;
 }
+
+void LoWPANNDInterface::set_credentials(char *name, char key[16]){
+	nd_tasklet_set_credentials(name, key);
+}
