@@ -19,7 +19,7 @@ nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
     nanostack_lock();
    if (register_phy() < 0) {
 	   nanostack_unlock();
-	   printf("NSAPI_ERROR_DEVICE_ERROR\n");
+	   //printf("NSAPI_ERROR_DEVICE_ERROR\n");
 	   return NSAPI_ERROR_DEVICE_ERROR;
    }
 
@@ -28,7 +28,7 @@ nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
 
    mesh_error_t status = init();
    if (status != MESH_ERROR_NONE) {
-	   printf("MESH_ERROR_NONE\n");
+	   //printf("MESH_ERROR_NONE\n");
 	   nanostack_unlock();
 	   return map_mesh_error(status);
    }
@@ -57,9 +57,9 @@ int LoWPANNDInterface::connect()
 		nanostack_unlock();
 		connect_called = 1;
 	}
-	printf("connect called\n");
+	//printf("connect called\n");
     int32_t count = connect_semaphore.wait(500);
-    printf("sem released called\n");
+    //printf("sem released called\n");
     if (count <= 0) {
         return NSAPI_ERROR_NO_CONNECTION; // sort of...
     }
