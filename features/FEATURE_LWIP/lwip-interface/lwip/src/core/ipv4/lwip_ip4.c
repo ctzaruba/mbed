@@ -59,11 +59,6 @@
 
 #include <string.h>
 
-#ifdef BYZANCE_USE_NAT64
-//implementation of this function has to be in Byzance libraries
-extern uint8_t nat64_input(struct pbuf *p);
-#endif
-
 #ifdef LWIP_HOOK_FILENAME
 #include LWIP_HOOK_FILENAME
 #endif
@@ -665,14 +660,6 @@ ip4_input(struct pbuf *p, struct netif *inp)
   ip_data.current_input_netif = inp;
   ip_data.current_ip4_header = iphdr;
   ip_data.current_ip_header_tot_len = IPH_HL(iphdr) * 4;
-
-#ifdef BYZANCE_USE_NAT64
-  //check if packet is to NAT64
-  if(nat64_input(p)){
-	  pbuf_free(p);
-	  return ERR_OK;
-  }
-#endif
 
 #if LWIP_RAW
   /* raw input did not eat the packet? */

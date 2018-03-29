@@ -7,64 +7,19 @@
 #include "cmsis_os2.h"
 #include "mbed_interface.h"
 
-#include "arm_hal_phy.h"
-#include "eth_arch.h"
-
 // Check for LWIP having Ethernet enabled
 #if LWIP_ARP || LWIP_ETHERNET
 
 // Check for Ethernet HAL being present
 #ifdef ETH_SUCCESS
 
-#define EMAC_DEBUG_ENABLED 0
-
-#if EMAC_DEBUG_ENABLED
-		#define EMAC_DEBUG(...);			printf(__VA_ARGS__);
-#else
-		#define EMAC_DEBUG(...);			{}
-#endif
-
-#define ENET_HDR_LEN                  (14)
-//#define BYZANCE_USE_ETH_HEAP
-
-#define USE_PHY_LAN8742 1
-
-//#define USE_PHY_DP8384 1
-
 #define RECV_TASK_PRI           (osPriorityHigh)
 #define PHY_TASK_PRI            (osPriorityLow)
 #define PHY_TASK_WAIT           (200)
-
-#if !defined(USE_PHY_DP83848) && !defined(USE_PHY_LAN8742)
-    #define USE_PHY_DP83848 (1)
-#endif
-
-#if defined(USE_PHY_LAN8742)
-    #define ETH_ARCH_PHY_ADDRESS    (0x00)
-#elif defined(USE_PHY_DP8384)
-    #define ETH_ARCH_PHY_ADDRESS    (0x01)
-#else
-    #define ETH_ARCH_PHY_ADDRESS    (0x00)
-#endif
-
-#if defined(USE_PHY_DP83848) && defined(USE_PHY_LAN8742)
-    #error Use only one of USE_PHY_DP83848 or USE_PHY_LAN8742
-#endif
-
-// this is defined in stm32f4xx_hal_eth.c too
-#ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
-#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)5000U)
-#endif
+#define ETH_ARCH_PHY_ADDRESS    (0x00)
 
 ETH_HandleTypeDef EthHandle;
 
-#if defined(BYZANCE_USE_ETH_HEAP)
-//allocate pointers in .bss 
-ETH_DMADescTypeDef* DMARxDscrTab;
-ETH_DMADescTypeDef* DMATxDscrTab;
-uint8_t** Rx_Buff;
-uint8_t** Tx_Buff;
-#else
 #if defined (__ICCARM__)   /*!< IAR Compiler */
   #pragma data_alignment=4
 #endif
@@ -84,19 +39,17 @@ __ALIGN_BEGIN uint8_t Rx_Buff[ETH_RXBUFNB][ETH_RX_BUF_SIZE] __ALIGN_END; /* Ethe
   #pragma data_alignment=4
 #endif
 __ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END; /* Ethernet Transmit Buffer */
-#endif
 
 static sys_sem_t rx_ready_sem;    /* receive ready semaphore */
 static sys_mutex_t tx_lock_mutex;
 
-// by Byzance
-static bool _autonego_enabled();
-static bool _perform_autonego();
-static bool _link_up();
-
 /* function */
 static void _eth_arch_rx_task(void *arg);
 static void _eth_arch_phy_task(void *arg);
+#if defined (STM32F767xx) || defined (STM32F769xx) || defined (STM32F777xx)\
+    || defined (STM32F779xx)
+static void _rmii_watchdog(void *arg);
+#endif
 
 #if LWIP_IPV4
 static err_t _eth_arch_netif_output_ipv4(struct netif *netif, struct pbuf *q, const ip4_addr_t *ipaddr);
@@ -109,6 +62,8 @@ static err_t _eth_arch_low_level_output(struct netif *netif, struct pbuf *p);
 static struct pbuf * _eth_arch_low_level_input(struct netif *netif);
 __weak uint8_t mbed_otp_mac_address(char *mac);
 void mbed_default_mac_address(char *mac);
+
+void _eth_config_mac(ETH_HandleTypeDef *heth);
 
 /**
  * Ethernet Rx Transfer completed callback
@@ -144,22 +99,11 @@ void ETH_IRQHandler(void)
  */
 static void _eth_arch_low_level_init(struct netif *netif)
 {
-    
     /* Init ETH */
     uint8_t MACAddr[6];
     EthHandle.Instance = ETH;
-    /*
-     * If autonego is enabled and init function passes without connected cable
-     * autonego is never enabled. So it's not reliable.
-     * Plus constructor is blocking and waits few seconds for cable to connect,
-     * which is not appropriate.
-     *
-     * Its better to disable autonego in init and keep speed on 10M.
-     *
-     * Autonego can be enabled later and speed can be increased.
-     */
-    EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_DISABLE;
-    EthHandle.Init.Speed = ETH_SPEED_10M;
+    EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
+    EthHandle.Init.Speed = ETH_SPEED_100M;
     EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     EthHandle.Init.PhyAddress = ETH_ARCH_PHY_ADDRESS;
 #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
@@ -176,68 +120,12 @@ static void _eth_arch_low_level_init(struct netif *netif)
     EthHandle.Init.RxMode = ETH_RXINTERRUPT_MODE;
     EthHandle.Init.ChecksumMode = ETH_CHECKSUM_BY_HARDWARE;
     EthHandle.Init.MediaInterface = ETH_MEDIA_INTERFACE_RMII;
-    HAL_StatusTypeDef rc;
-
-    rc = HAL_ETH_Init(&EthHandle);
-
-    switch(rc){
-    case HAL_OK:
-    	EMAC_DEBUG("===== init status = OK\n");
-    	break;
-    case HAL_ERROR:
-    	EMAC_DEBUG("===== init status = ERROR\n");
-    	break;
-    case HAL_BUSY:
-    	EMAC_DEBUG("===== init status = BUSY\n");
-    	break;
-    case HAL_TIMEOUT:
-    	EMAC_DEBUG("===== init status = TIMEOUT\n");
-    	break;
-    default:
-    	EMAC_DEBUG("===== init status = ?????\n");
-    }
+    HAL_ETH_Init(&EthHandle);
 
     /* Initialize Tx Descriptors list: Chain Mode */
-    #if defined(BYZANCE_USE_ETH_HEAP)
-    uint8_t* tempTX;
-    Tx_Buff = malloc(ETH_TXBUFNB * sizeof(uint8_t*));
-    tempTX = malloc(ETH_TXBUFNB * ETH_TX_BUF_SIZE);
-    if(tempTX ==0 || Tx_Buff==0){
-        EMAC_DEBUG("error allocate TX buf - is .bss in CCM?\n");
-        return;
-    }
-    for (int i = 0; i < ETH_TXBUFNB; i++) {
-      Tx_Buff[i] = tempTX + (i * ETH_TX_BUF_SIZE);
-    }
-    DMATxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_TXBUFNB*sizeof(ETH_DMADescTypeDef));
-    if(DMATxDscrTab==0){
-        EMAC_DEBUG("TX DMA malloc failed - is .bss in CCM?\n");
-        return;
-    }
-    #endif
-
     HAL_ETH_DMATxDescListInit(&EthHandle, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
 
     /* Initialize Rx Descriptors list: Chain Mode  */
-    #if defined(BYZANCE_USE_ETH_HEAP)
-    uint8_t* tempRX;
-    Rx_Buff = malloc(ETH_RXBUFNB * sizeof(uint8_t*));   //malloc pointers to buffers
-    tempRX = malloc(ETH_RXBUFNB * ETH_RX_BUF_SIZE);     //malloc buffers
-    if(tempRX == 0 || Rx_Buff==0){     //check buffers
-        EMAC_DEBUG("error allocate RX buf - is .bss in CCM?\n");
-        return;
-    }
-    //fill pointers
-    for (int i = 0; i < ETH_RXBUFNB; i++) {
-      Rx_Buff[i] = tempRX + (i * ETH_RX_BUF_SIZE);
-    }
-    //malloc DMA description table
-    DMARxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_RXBUFNB*sizeof(ETH_DMADescTypeDef));
-    if(DMARxDscrTab==0){     //check it
-        EMAC_DEBUG("RX DMA malloc failed - is .bss in CCM?\n");
-        return;
-    }
-    #endif
     HAL_ETH_DMARxDescListInit(&EthHandle, DMARxDscrTab, &Rx_Buff[0][0], ETH_RXBUFNB);
 
  #if LWIP_ARP || LWIP_ETHERNET
@@ -258,59 +146,14 @@ static void _eth_arch_low_level_init(struct netif *netif)
     /* device capabilities */
     /* don't set NETIF_FLAG_ETHARP if this device is not an ethernet one */
     netif->flags |= NETIF_FLAG_BROADCAST | NETIF_FLAG_ETHARP;
-    
+
     /* Configure MAC */
     _eth_config_mac(&EthHandle);
 
     /* Enable MAC and DMA transmission and reception */
     HAL_ETH_Start(&EthHandle);
-    
-    /**** Configure PHY to generate an interrupt when Eth Link state changes ****/
-    /* Read Register Configuration */
-#if defined(USE_PHY_DP83848)
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MICR, &regvalue);
-
-    regvalue |= (PHY_MICR_INT_EN | PHY_MICR_INT_OE);
-
-    /* Enable Interrupts */
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MICR, regvalue);
-
-    /* Read Register Configuration */
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_MISR, &regvalue);
-
-    regvalue |= PHY_MISR_LINK_INT_EN;
-
-    /* Enable Interrupt on change of link status */
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_MISR, regvalue);
-#endif // defined(USE_PHY_DP83848)
-
-#if defined(USE_PHY_LAN8742)
-    /* Read Configuration and Enable Interrupts */
-
-    /*
-    NOTE:
-    Its not necessary to enable interrupts in PHY_IMR register here,
-    if you don't need LINK_DOWN interrupt.
-
-    PROBLEM:
-    LINK_DOWN interrupt is generated during LINK_DOWN event (obviously),
-    but if you need to check if LINK is UP again (cable is reconnected),
-    LINK_DOWN interrupt is of course not generated so it's useles in this case.
-
-    SOLUTION:
-    LINK status is better to detemine from BSR bit PHY_LINKED_STATUS
-    */
-
-    /*
-    HAL_ETH_ReadPHYRegister(&EthHandle, PHY_IMR, &regvalue);
-    regvalue |= (PHY_IMR_AN_COMPLETE | PHY_IMR_LINK_DOWN);
-    HAL_ETH_WritePHYRegister(&EthHandle, PHY_IMR, regvalue);
-    */
-#endif // defined(USE_PHY_LAN8742)
-
 #endif
 }
-
 
 /**
  * This function should do the actual transmission of the packet. The packet is
@@ -497,132 +340,16 @@ static void _eth_arch_rx_task(void *arg)
     struct netif   *netif = (struct netif*)arg;
     struct pbuf    *p;
 
-	while (1) {
-
-		sys_arch_sem_wait(&rx_ready_sem, 0);
-
-		p = _eth_arch_low_level_input(netif);
-		if (p != NULL) {
-			if (netif->input(p, netif) != ERR_OK) {
-				pbuf_free(p);
-				p = NULL;
-			}
-		}
-	}
-}
-
-/*
- * return 0 - not enabled
- * return 1 - enabled
- */
-static bool _autonego_enabled(){
-
-    uint32_t reg = 0;
-
-	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
-
-		EMAC_DEBUG("_autonego_enabled: BCR = 0x%08X\n", reg);
-
-		// Autonegotiation enabled
-    	if((reg&PHY_AUTONEGOTIATION)==PHY_AUTONEGOTIATION) {
-
-    		EMAC_DEBUG("_autonego_enabled: autonego is enabled\n");
-
-    		return true;
-
-    	} else {
-
-    		EMAC_DEBUG("_autonego_enabled: autonego is disabled\n");
-
-    		return false;
-    	}
+    while (1) {
+        sys_arch_sem_wait(&rx_ready_sem, 0);
+        p = _eth_arch_low_level_input(netif);
+        if (p != NULL) {
+            if (netif->input(p, netif) != ERR_OK) {
+                pbuf_free(p);
+                p = NULL;
+            }
+        }
     }
-
-	EMAC_DEBUG("_autonego_enabled: autonego check error\n");
-
-	return false;
-}
-
-/*
- * return 0 - not enabled (timeout)
- * return 1 - enabled
- */
-static bool _perform_autonego(){
-
-	uint32_t tickstart = 0U;
-    uint32_t reg = 0;
-
-    if(!_autonego_enabled()){
-		EMAC_DEBUG("_perform_autonego: enabling autonego register\n");
-
-		/* Enable Autonegotiation function */
-		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
-
-		EMAC_DEBUG("_perform_autonego: autonego register enabled\n");
-    } else {
-
-    	EMAC_DEBUG("_perform_autonego: already enabled\n");
-
-    	// todo: maybe restart
-    }
-
-	/*
-	 * Wait for autonegotiation is completed - or timeout
-	 */
-	tickstart = HAL_GetTick();
-
-	do {
-
-		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
-
-		/* Check for the Timeout */
-		if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED){
-
-			EMAC_DEBUG("_perform_autonego: BSR = 0x%08X\n", reg);
-
-			EMAC_DEBUG("_perform_autonego: autonego perform timeout\n");
-
-			return 0;
-		}
-
-		wait_ms(10);
-
-	} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
-
-	EMAC_DEBUG("_perform_autonego: autonego completed OK\n");
-
-	return 1;
-}
-
-static bool _link_up(){
-
-    uint32_t reg = 0;
-
-#if defined(USE_PHY_DP83848)
-	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg) == HAL_OK) {
-#elif defined(USE_PHY_LAN8742)
-	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
-#endif
-
-		EMAC_DEBUG("_link_up: BSR = 0x%08X\n", reg);
-
-		/* bit PHY_LINKED_STATUS is ON */
-		if ((reg & PHY_LINKED_STATUS)==PHY_LINKED_STATUS) {
-
-			EMAC_DEBUG("_link_up: link is up\n");
-			return true;
-
-		} else {
-
-			EMAC_DEBUG("_link_up: link is down\n");
-			return false;
-		}
-
-	}
-
-	EMAC_DEBUG("_link_up: determine error\n");
-
-	return false;
 }
 
 /**
@@ -633,151 +360,51 @@ static bool _link_up(){
 static void _eth_arch_phy_task(void *arg)
 {
     struct netif   *netif = (struct netif*)arg;
-
-    int	link_previous = -1;
-
-    uint32_t phyreg = 0;
+    uint32_t phy_status = 0;
 
     while (1) {
-
-    	BEGIN:
-
-		osDelay(PHY_TASK_WAIT);
-
-    	/*
-    	 * Check link layer change
-    	 */
-		if(_link_up()){
-
-			// link was down and now is up
-			if(link_previous == 0){
-
-				EMAC_DEBUG("_loop: link changed to UP\n");
-
-#define BYZANCE_DO_AUTONEGO
-
-#ifdef BYZANCE_DO_AUTONEGO
-				/*
-				 * AUTONEGO ADVERTISEMENT
-				 */
-				// write autonego advertisement support
-				if((HAL_ETH_WritePHYRegister(&EthHandle, 4, 0x01A1)) != HAL_OK) {
-					EMAC_DEBUG("_loop: advertisement err\n");
-					goto BEGIN;
-				}
-
-				// read it back
-				if((HAL_ETH_ReadPHYRegister(&EthHandle, 4, &phyreg)) != HAL_OK) {
-					EMAC_DEBUG("_loop: advertisement err\n");
-					goto BEGIN;
-				}
-
-				EMAC_DEBUG("_loop: ANAR=0x%02X\n", phyreg);
-
-
-				/*
-				 * START AUTONEGO AND WAIT UNTIL DONE
-				 */
-				if(!_perform_autonego()){
-
-					EMAC_DEBUG("_loop: autonego is not performed\n");
-
-					goto BEGIN;
-
-				}
-
-				EMAC_DEBUG("_loop: autonego done!!!\n");
-
-				/*
-				 * READ PARTNERS AUTONEGO STATUS
-				 */
-				if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
-					EMAC_DEBUG("_loop: advertisement err\n");
-					goto BEGIN;
-				}
-
-				EMAC_DEBUG("_loop: ANPLAR=0x%02X\n", phyreg);
-
-				/*
-				 * READ FINAL AUTONEGO STATE
-				 */
-				// Read the result of the auto-negotiation
-				if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &phyreg)) != HAL_OK) {
-					EMAC_DEBUG("_loop: autonego result reading ERROR\n");
-					goto BEGIN;
-				}
-
-				EMAC_DEBUG("_loop: autonego sr = 0x%02X\n", phyreg);
-
-				// Configure the MAC with the Duplex Mode fixed by the auto-negotiation process
-				if((phyreg & PHY_DUPLEX_STATUS) != (uint32_t)RESET){
-
-					// Set Ethernet duplex mode to Full-duplex following the auto-negotiation
-					EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
-					EMAC_DEBUG("_loop: autonego result: duplex FULL\n");
-
-				} else{
-					// Set Ethernet duplex mode to Half-duplex following the auto-negotiation
-					EthHandle.Init.DuplexMode = ETH_MODE_HALFDUPLEX;
-					EMAC_DEBUG("_loop: autonego result: duplex HALF\n");
-				}
-
-				// Configure the MAC with the speed fixed by the auto-negotiation process
-				if((phyreg & PHY_SPEED_STATUS) == PHY_SPEED_STATUS) {
-
-					// Set Ethernet speed to 10M following the auto-negotiation
-					EthHandle.Init.Speed = ETH_SPEED_10M;
-					EMAC_DEBUG("_loop: autonego result: speed 10M\n");
-
-				} else{
-
-					// Set Ethernet speed to 100M following the auto-negotiation
-					EthHandle.Init.Speed = ETH_SPEED_100M;
-					EMAC_DEBUG("_loop: autonego result: speed 100M\n");
-
-				}
-
-			    HAL_ETH_ConfigMAC(&EthHandle, (ETH_MACInitTypeDef *) NULL);
-
-			    HAL_ETH_Start(&EthHandle);
-
-			    EMAC_DEBUG("_loop: start done!\n");
-#endif
-
-				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-
-			}
-
-			link_previous = 1;
-
-
-		// link is currently down
-		} else {
-
-			// link was up and now is down
-			if(link_previous == 1){
-
-				EMAC_DEBUG("_loop: link changed to DOWN\n");
-
-				tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-			}
-
-			link_previous = 0;
-		}
-
-		/*
-		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
-	   	EMAC_DEBUG("_loop: BSR = 0x%08X\n", reg);
-
-		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg);
-   		EMAC_DEBUG("_loop: BCR = 0x%08X\n", reg);
-
-   		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &reg);
-   		EMAC_DEBUG("_loop: CR = 0x%08X\n", reg);
-   		*/
-
+        uint32_t status;
+        if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &status) == HAL_OK) {
+            if ((status & PHY_LINKED_STATUS) && !(phy_status & PHY_LINKED_STATUS)) {
+                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+            } else if (!(status & PHY_LINKED_STATUS) && (phy_status & PHY_LINKED_STATUS)) {
+                tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
+            }
+            phy_status = status;
+        }
+        osDelay(PHY_TASK_WAIT);
     }
 }
+
+#if defined (STM32F767xx) || defined (STM32F769xx) || defined (STM32F777xx)\
+    || defined (STM32F779xx)
+/**
+ * workaround for the ETH RMII bug in STM32F76x and STM32F77x revA
+ *
+ * \param[in] netif the lwip network interface structure
+ */
+static void _rmii_watchdog(void *arg)
+{
+    while(1) {
+        /* some good packets are received */
+        if (EthHandle.Instance->MMCRGUFCR > 0) {
+            /* RMII Init is OK - would need service to terminate or suspend
+             * the thread */
+            while(1) {
+                /*  don't do anything anymore */
+                osDelay(0xFFFFFFFF);
+            }
+        } else if (EthHandle.Instance->MMCRFCECR > 10) {
+            /* ETH received too many packets with CRC errors, resetting RMII */
+            SYSCFG->PMC &= ~SYSCFG_PMC_MII_RMII_SEL;
+            SYSCFG->PMC |= SYSCFG_PMC_MII_RMII_SEL;
+            EthHandle.Instance->MMCCR |= ETH_MMCCR_CR;
+        } else {
+            osDelay(100);
+        }
+    }
+}
+#endif
 
 /**
  * This function is the ethernet IPv4 packet send function. It calls
@@ -866,11 +493,16 @@ err_t eth_arch_enetif_init(struct netif *netif)
     sys_mutex_new(&tx_lock_mutex);
 
     /* task */
-    sys_thread_new("stm32_emac_rx_thread", _eth_arch_rx_task, netif, 1024, RECV_TASK_PRI);
+    sys_thread_new("stm32_emac_rx_thread", _eth_arch_rx_task, netif, DEFAULT_THREAD_STACKSIZE, RECV_TASK_PRI);
     sys_thread_new("stm32_emac_phy_thread", _eth_arch_phy_task, netif, DEFAULT_THREAD_STACKSIZE, PHY_TASK_PRI);
 
     /* initialize the hardware */
     _eth_arch_low_level_init(netif);
+
+#if defined (STM32F767xx) || defined (STM32F769xx) || defined (STM32F777xx)\
+    || defined (STM32F779xx)
+    sys_thread_new("stm32_rmii_watchdog", _rmii_watchdog, netif, DEFAULT_THREAD_STACKSIZE, osPriorityLow);
+#endif
 
     return ERR_OK;
 }

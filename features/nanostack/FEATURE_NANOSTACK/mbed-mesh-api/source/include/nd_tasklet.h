@@ -87,8 +87,6 @@ int8_t nd_tasklet_network_init(int8_t device_id);
  */
 int8_t nd_tasklet_disconnect(bool send_cb);
 
-void nd_tasklet_set_credentials(const char *name, const char key[16]);
-
 #ifdef __cplusplus
 }
 #endif
