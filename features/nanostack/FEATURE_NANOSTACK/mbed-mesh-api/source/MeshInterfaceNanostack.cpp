@@ -87,18 +87,19 @@ nsapi_error_t MeshInterfaceNanostack::register_phy()
 {
     nanostack_lock();
 
+    uint8_t my_mac[8]={0xaa,0xbb,0xcc,0xaa,0xbb,0xcc,0xaa,0xbb};
+    mbed_mac_address((char *)my_mac);
+    memcpy(_eui64,my_mac,sizeof(my_mac));
+    phy->set_mac_address(my_mac);
+
     _device_id = phy->phy_register();
     if (_device_id < 0) {
         nanostack_unlock();
         return -1;
     }
     // Read mac address after registering the device.
-    const uint8_t empty_eui64[8] = {0,0,0,0,0,0,0,0};
-    // if not set by application then read from rf driver
-    if(!memcmp(_eui64, empty_eui64,8)) {
-        phy->get_mac_address(_eui64);
-    }
 
+    //sprintf(mac_addr_str, "%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x", eui64[0], eui64[1], eui64[2], eui64[3], eui64[4], eui64[5], eui64[6], eui64[7]);
     sprintf(mac_addr_str, "%02x:%02x:%02x:%02x:%02x:%02x:%02x:%02x", _eui64[0], _eui64[1], _eui64[2], _eui64[3], _eui64[4], _eui64[5], _eui64[6], _eui64[7]);
 
     nanostack_unlock();

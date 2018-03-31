@@ -19,6 +19,70 @@
         "features_add": ["UVISOR", "BLE", "CLIENT", "IPV4", "IPV6"],
         "supported_toolchains": ["ARM"]
     },
+    "BYZANCE_IODAG3E": {
+        "inherits": ["Target"],
+        "core": "Cortex-M4F",
+        "progen": {"target": "Byzance-IodaG3E"},
+        "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
+        "supported_toolchains": ["GCC_ARM"],
+        "default_toolchain": "GCC_ARM",
+        "features": ["LWIP", "COMMON_PAL", "NANOSTACK", "LOWPAN_BORDER_ROUTER","LOWPAN_ROUTER"],
+        "mbed-trace.enable": 1,
+        "debug-trace": "true",
+        "nanostack.configuration":"lowpan_border_router",
+        "macros": ["USB_STM_HAL","CMSIS_VECTAB_VIRTUAL", "CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"cmsis_nvic.h\"", "BYZANCE_APP_START=0x08010000", "BYZANCE_USE_ETH_HEAP", "DEVICE_SERIAL_ASYNCH=1","MBEDTLS_USER_CONFIG_FILE=\"mbedtls_entropy_config.h\"", "BYZANCE_USE_NAT64"],
+        "config": {
+            "clock_source": {
+                "help": "Mask value : USE_PLL_HSE_EXTC | USE_PLL_HSE_XTAL | USE_PLL_HSI",
+                "value": "USE_PLL_HSE_XTAL",
+                "macro_name": "CLOCK_SOURCE"
+            },
+            "clock_source_usb": {
+                "help": "As 48 Mhz clock is configured for USB, SYSCLK has to be reduced from 180 to 168 MHz (set 0 for the max SYSCLK value)",
+                "value": "1",
+                "macro_name": "CLOCK_SOURCE_USB"
+            },
+            "hse_value": {
+              "value": "25000000",
+              "macro_name": "HSE_VALUE"
+            }         
+        },
+        "macros_add": ["RTC_LSI=1","MBEDTLS_ENTROPY_HARDWARE_ALT"],
+        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES", "TRNG"],
+        "target_overrides": {
+            "*": {
+                "use-malloc-for-heap": true,
+                "mbed-mesh-api.heap-size": 10000
+            }
+        }
+    },
+    "BYZANCE_IODAG3E_BOOTLOADER": {
+        "inherits": ["Target"],
+        "core": "Cortex-M4F",
+        "progen": {"target": "Byzance-IodaG3E-bootloader"},
+        "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
+        "supported_toolchains": ["GCC_ARM"],
+        "default_toolchain": "GCC_ARM",
+        "macros": ["USB_STM_HAL", "CMSIS_VECTAB_VIRTUAL", "CMSIS_VECTAB_VIRTUAL_HEADER_FILE=\"cmsis_nvic.h\"", "BYZANCE_APP_START=0x08000000"],
+        "config": {
+            "clock_source": {
+                "help": "Mask value : USE_PLL_HSE_EXTC | USE_PLL_HSE_XTAL | USE_PLL_HSI",
+                "value": "USE_PLL_HSE_XTAL",
+                "macro_name": "CLOCK_SOURCE"
+            },
+            "clock_source_usb": {
+                "help": "As 48 Mhz clock is configured for USB, SYSCLK has to be reduced from 180 to 168 MHz (set 0 for the max SYSCLK value)",
+                "value": "1",
+                "macro_name": "CLOCK_SOURCE_USB"
+            },
+            "hse_value": {
+                "value": "25000000",
+                "macro_name": "HSE_VALUE"
+            }    
+        },
+        "exclude_paths": ["rtos", "events", "features/netsocket","features/frameworks", "features/mbedtls", "features/filesystem", "features/cellular", "features/lorawan", "features/nvstore"],
+        "device_has": ["ERROR_RED", "INTERRUPTIN", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SPI", "STDIO_MESSAGES"]
+    },
     "CM4_UARM": {
         "inherits": ["Target"],
         "core": "Cortex-M4",

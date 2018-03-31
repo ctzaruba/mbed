@@ -459,11 +459,24 @@ def scan_resources(src_paths, toolchain, dependencies_paths=None,
                the scanner resources
     """
 
+    #Get exclude paths from target
+    exclude_paths = toolchain.target.exclude_paths
+
+    #add source path infront of exclude paths 
+    if len(src_paths) == 1:
+        if src_paths[0].endswith('/') or src_paths[0].endswith('\\'):
+            exclude_paths = [src_paths[0][:-1] + "/" + s for s in exclude_paths]
+        else:
+            exclude_paths = [src_paths[0] + "/" + s for s in exclude_paths]
+
+    # Print excluded paths
+    print("Excluding paths: %s" %(exclude_paths)) 
+
     # Scan src_path
-    resources = toolchain.scan_resources(src_paths[0], base_path=base_path,
+    resources = toolchain.scan_resources(src_paths[0], base_path=base_path, exclude_paths=exclude_paths,
                                          collect_ignores=collect_ignores)
     for path in src_paths[1:]:
-        resources.add(toolchain.scan_resources(path, base_path=base_path,
+        resources.add(toolchain.scan_resources(path, base_path=base_path, exclude_paths=exclude_paths,
                                                collect_ignores=collect_ignores))
 
     # Scan dependency paths for include dirs
