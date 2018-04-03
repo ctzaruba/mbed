@@ -33,6 +33,8 @@
 #include "cmsis.h"
 #include "PinNamesTypes.h"
 
+
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -289,10 +291,25 @@ typedef enum {
     RF_DIG3      = PI_11,
     UART8_TX     = PE_1,
     UART8_RX     = PE_0,
-
     // Not connected
-    NC = (int)0xFFFFFFFF
+    NC = (int)0xFFFFFFFF,
+
+    MDMTXD       = X11,
+    MDMRXD       = X09,
+    MDMDCD       = X08,
+    MDMRTS       = NC,
+    MDMCTS       = NC,
+    MDMRI        = NC,
+    MDMDTR       = NC,
+    MDMDSR       = NC
+
+    
 } PinName;
+
+#define ACTIVE_HIGH_POLARITY    1
+#define ACTIVE_LOW_POLARITY     0
+
+#define MDM_PIN_POLARITY            ACTIVE_LOW_POLARITY
 
 #ifdef __cplusplus
 }

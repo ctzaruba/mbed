@@ -775,6 +775,13 @@ bool PPPCellularInterface::power_up()
     bool success = false;
 
     int retry_count = 0;
+    success = _at->send("AT&K0")  && _at->recv("OK");
+    if(success){
+		if(_at->send("AT+IPR=460800") && _at->recv("OK")){
+			UARTSerial *pointer = (UARTSerial *)_fh;
+			pointer->set_baud(460800);
+		}
+    }
     while (true) {
         modem_power_up();
         /* Modem tends to spit out noise during power up - don't confuse the parser */
@@ -801,7 +808,7 @@ bool PPPCellularInterface::power_up()
                         "E0;" //turn off modem echoing
                         "+CMEE=2;"//turn on verbose responses
                         "&K0"//turn off RTC/CTS handshaking
-                        "+IPR=115200;"//setup baud rate
+                        //"+IPR=115200;"//setup baud rate
                         "&C1;"//set DCD circuit(109), changes in accordance with the carrier detect status
                         "&D0")//set DTR circuit, we ignore the state change of DTR
               && _at->recv("OK");
