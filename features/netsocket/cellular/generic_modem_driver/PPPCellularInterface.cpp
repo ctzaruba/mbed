@@ -775,15 +775,11 @@ bool PPPCellularInterface::power_up()
     bool success = false;
 
     int retry_count = 0;
-    success = _at->send("AT&K0")  && _at->recv("OK");
-    if(success){
-		if(_at->send("AT+IPR=460800") && _at->recv("OK")){
-			UARTSerial *pointer = (UARTSerial *)_fh;
-			pointer->set_baud(460800);
-		}
-    }
+
     while (true) {
         modem_power_up();
+
+
         /* Modem tends to spit out noise during power up - don't confuse the parser */
         _at->flush();
         /* It is mandatory to avoid sending data to the serial port during the first 200 ms
@@ -791,10 +787,16 @@ bool PPPCellularInterface::power_up()
          * Not necessary for all types of modems however. Let's wait just to be on the safe side */
         wait_ms(200);
         _at->set_timeout(1000);
-        if (_at->send("AT") && _at->recv("OK")) {
-            tr_info("Modem Ready.");
-            break;
-        }
+
+        success = _at->send("AT&K0")  && _at->recv("OK");
+        success = _at->send("AT&K0")  && _at->recv("OK");
+		if(success){
+			if(_at->send("AT+IPR=460800") && _at->recv("OK")){
+				UARTSerial *pointer = (UARTSerial *)_fh;
+				pointer->set_baud(460800);
+				break;
+			}
+		}
 
         if (++retry_count > 10) {
             goto failure;
