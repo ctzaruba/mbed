@@ -794,6 +794,7 @@ bool PPPCellularInterface::power_up()
 			if(_at->send("AT+IPR=460800") && _at->recv("OK")){
 				UARTSerial *pointer = (UARTSerial *)_fh;
 				pointer->set_baud(460800);
+				wait_ms(10);
 				break;
 			}
 		}
