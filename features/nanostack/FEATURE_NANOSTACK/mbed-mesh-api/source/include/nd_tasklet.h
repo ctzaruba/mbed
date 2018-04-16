@@ -20,6 +20,14 @@
 #include "eventOS_event.h"
 #include "mbed-mesh-api/mesh_interface_types.h"
 
+#define ND_TASKLET_DEBUG_ENABLED 1
+
+#if ND_TASKLET_ENABLED
+		#define ND_TASKLET_DEBUG(...);			printf(__VA_ARGS__);
+#else
+		#define ND_TASKLET_DEBUG(...);			{}
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -87,7 +95,7 @@ int8_t nd_tasklet_network_init(int8_t device_id);
  */
 int8_t nd_tasklet_disconnect(bool send_cb);
 
-void nd_tasklet_set_credentials(const char *name, const char key[16]);
+void nd_tasklet_set_credentials(char *name, uint8_t key[16]);
 
 #ifdef __cplusplus
 }
