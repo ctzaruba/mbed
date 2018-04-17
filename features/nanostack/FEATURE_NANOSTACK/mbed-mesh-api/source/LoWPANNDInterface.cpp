@@ -13,32 +13,36 @@ nsapi_error_t LoWPANNDInterface::initialize(NanostackRfPhy *phy)
 }
 
 int LoWPANNDInterface::connect()
-{
-    nanostack_lock();
+{    
+    static bool connect_called = false;
+    if(!connect_called){
+    	nanostack_lock();
+    	connect_called = true;
+	    if (register_phy() < 0) {
+	        nanostack_unlock();
+	        return NSAPI_ERROR_DEVICE_ERROR;
+	    }
 
-    if (register_phy() < 0) {
-        nanostack_unlock();
-        return NSAPI_ERROR_DEVICE_ERROR;
-    }
+	    // After the RF is up, we can seed the random from it.
+	    randLIB_seed_random();
 
-    // After the RF is up, we can seed the random from it.
-    randLIB_seed_random();
+	    mesh_error_t status = init();
+	    if (status != MESH_ERROR_NONE) {
+	        nanostack_unlock();
+	        return map_mesh_error(status);
+	    }
 
-    mesh_error_t status = init();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
+	    status = mesh_connect();
+	    if (status != MESH_ERROR_NONE) {
+	        nanostack_unlock();
+	        return map_mesh_error(status);
+	    }
 
-    status = mesh_connect();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
-
-    // Release mutex before blocking
-    nanostack_unlock();
-
+	    // Release mutex before blocking
+	    nanostack_unlock();
+	}else{
+		return _connect_status;
+	}
     // wait connection for ever
     if(_blocking){
 		int32_t count = connect_semaphore.wait(osWaitForever);
