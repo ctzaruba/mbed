@@ -41,6 +41,13 @@ int LoWPANNDInterface::connect()
 	    // Release mutex before blocking
 	    nanostack_unlock();
 	}else{
+  
+   if((_connect_status==NSAPI_STATUS_LOCAL_UP)||(_connect_status==NSAPI_STATUS_GLOBAL_UP)){
+      return NSAPI_ERROR_OK;
+   } else {
+      return NSAPI_ERROR_IN_PROGRESS;
+   }
+  
 		return _connect_status;
 	}
     // wait connection for ever
