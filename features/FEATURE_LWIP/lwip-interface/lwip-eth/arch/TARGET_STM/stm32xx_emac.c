@@ -497,18 +497,16 @@ static void _eth_arch_rx_task(void *arg)
     struct netif   *netif = (struct netif*)arg;
     struct pbuf    *p;
 
-	while (1) {
-
-		sys_arch_sem_wait(&rx_ready_sem, 0);
-
-		p = _eth_arch_low_level_input(netif);
-		if (p != NULL) {
-			if (netif->input(p, netif) != ERR_OK) {
-				pbuf_free(p);
-				p = NULL;
-			}
-		}
-	}
+    while (1) {
+        sys_arch_sem_wait(&rx_ready_sem, 0);
+        p = _eth_arch_low_level_input(netif);
+        while (p != NULL) {
+            if (netif->input(p, netif) != ERR_OK) {
+                pbuf_free(p);
+            }
+            p = _eth_arch_low_level_input(netif);
+        }
+    }
 }
 
 /*
