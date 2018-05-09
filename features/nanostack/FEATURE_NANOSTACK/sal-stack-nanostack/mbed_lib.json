@@ -1,7 +1,7 @@
 {
     "name": "nanostack",
     "config": {
-        "configuration": "lowpan_border_router"
+        "configuration": "lowpan_host"
     },
     "macros": ["NS_USE_EXTERNAL_MBED_TLS"]
 }
