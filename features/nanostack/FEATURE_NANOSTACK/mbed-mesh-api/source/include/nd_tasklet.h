@@ -22,7 +22,7 @@
 
 #define ND_TASKLET_DEBUG_ENABLED 1
 
-#if ND_TASKLET_ENABLED
+#if ND_TASKLET_DEBUG_ENABLED
 		#define ND_TASKLET_DEBUG(...);			printf(__VA_ARGS__);
 #else
 		#define ND_TASKLET_DEBUG(...);			{}

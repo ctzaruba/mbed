@@ -26,7 +26,7 @@
         "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
-        "features": ["LWIP", "COMMON_PAL", "NANOSTACK", "LOWPAN_BORDER_ROUTER","LOWPAN_ROUTER"],
+        "features": ["LWIP", "COMMON_PAL", "NANOSTACK"],
         "mbed-trace.enable": 1,
         "debug-trace": "true",        
         "target_overrides": {
