@@ -1,7 +1,7 @@
 {
     "name": "mbed-mesh-api",
     "config": {
-        "heap-size": 15872,
+        "heap-size": 20480,
         "use-malloc-for-heap": true,
         "6lowpan-nd-channel-mask": "(1<<12)",
         "6lowpan-nd-channel-page": 0,
