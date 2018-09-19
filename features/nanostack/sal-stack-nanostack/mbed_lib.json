@@ -13,6 +13,12 @@
         },
         "NCS36510": {
             "nanostack.configuration": "lowpan_router"
+        },
+        "BYZANCE_IODAG3E": {
+            "configuration": "lowpan_border_router"
+        },
+        "BYZANCE_IODAG3L": {
+            "configuration": "lowpan_host"
         }
     }
 }
