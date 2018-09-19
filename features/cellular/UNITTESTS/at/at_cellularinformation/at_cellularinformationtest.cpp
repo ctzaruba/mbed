@@ -17,20 +17,23 @@
 #include "CppUTest/TestHarness.h"
 #include "test_at_cellularinformation.h"
 
+// AStyle ignored as the definition is not clear due to preprocessor usage
+// *INDENT-OFF*
 TEST_GROUP(AT_CellularInformation)
 {
-    Test_AT_CellularInformation* unit;
+    Test_AT_CellularInformation *unit;
 
-    void setup()
+    void setup() 
     {
         unit = new Test_AT_CellularInformation();
     }
 
-    void teardown()
+    void teardown() 
     {
         delete unit;
     }
 };
+// *INDENT-ON*
 
 TEST(AT_CellularInformation, Create)
 {
@@ -52,3 +55,7 @@ TEST(AT_CellularInformation, test_AT_CellularInformation_get_revision)
     unit->test_AT_CellularInformation_get_revision();
 }
 
+TEST(AT_CellularInformation, test_AT_CellularInformation_get_serial_number)
+{
+    unit->test_AT_CellularInformation_get_serial_number();
+}

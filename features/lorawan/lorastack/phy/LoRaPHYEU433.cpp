@@ -231,15 +231,17 @@ static const uint8_t max_payloads_EU433[] = {51, 51, 51, 115, 242, 242, 242, 242
 static const uint8_t max_payloads_with_repeater_EU433[] = {51, 51, 51, 115, 222, 222, 222, 222};
 
 
-LoRaPHYEU433::LoRaPHYEU433(LoRaWANTimeHandler &lora_time)
-        : LoRaPHY(lora_time)
+LoRaPHYEU433::LoRaPHYEU433()
 {
     bands[0] = EU433_BAND0;
 
     // Channels
     channels[0] = EU433_LC1;
-    channels[1] = EU433_LC2;;
-    channels[2] = EU433_LC3;;
+    channels[0].band = 0;
+    channels[1] = EU433_LC2;
+    channels[1].band = 0;
+    channels[2] = EU433_LC3;
+    channels[2].band = 0;
 
     // Initialize the channels default mask
     default_channel_mask[0] = LC(1) + LC(2) + LC(3);

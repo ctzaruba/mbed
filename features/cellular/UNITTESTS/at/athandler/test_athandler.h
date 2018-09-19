@@ -17,8 +17,7 @@
 #ifndef TEST_ATHANDLER_H
 #define TEST_ATHANDLER_H
 
-class Test_ATHandler
-{
+class Test_ATHandler {
 public:
     Test_ATHandler();
 
@@ -80,6 +79,8 @@ public:
 
     void test_ATHandler_read_string();
 
+    void test_ATHandler_read_hex_string();
+
     void test_ATHandler_read_int();
 
     void test_ATHandler_resp_start();
@@ -92,7 +93,7 @@ public:
 
     void test_ATHandler_consume_to_stop_tag();
 
-    void test_ATHandler_enable_debug();
+    void test_ATHandler_set_debug();
 
     void test_ATHandler_get_3gpp_error();
 };

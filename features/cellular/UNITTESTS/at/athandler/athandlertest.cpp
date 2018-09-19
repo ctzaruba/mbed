@@ -17,20 +17,23 @@
 #include "CppUTest/TestHarness.h"
 #include "test_athandler.h"
 
+// AStyle ignored as the definition is not clear due to preprocessor usage
+// *INDENT-OFF*
 TEST_GROUP(ATHandler)
 {
-    Test_ATHandler* unit;
+    Test_ATHandler *unit;
 
-    void setup()
+    void setup() 
     {
         unit = new Test_ATHandler();
     }
 
-    void teardown()
+    void teardown() 
     {
         delete unit;
     }
 };
+// *INDENT-ON*
 
 TEST(ATHandler, Create)
 {
@@ -177,6 +180,11 @@ TEST(ATHandler, test_ATHandler_read_string)
     unit->test_ATHandler_read_string();
 }
 
+TEST(ATHandler, test_ATHandler_read_hex_string)
+{
+    unit->test_ATHandler_read_hex_string();
+}
+
 TEST(ATHandler, test_ATHandler_read_int)
 {
     unit->test_ATHandler_read_int();
@@ -207,9 +215,9 @@ TEST(ATHandler, test_ATHandler_consume_to_stop_tag)
     unit->test_ATHandler_consume_to_stop_tag();
 }
 
-TEST(ATHandler, test_ATHandler_enable_debug)
+TEST(ATHandler, test_ATHandler_set_debug)
 {
-    unit->test_ATHandler_enable_debug();
+    unit->test_ATHandler_set_debug();
 }
 
 TEST(ATHandler, test_ATHandler_get_3gpp_error)

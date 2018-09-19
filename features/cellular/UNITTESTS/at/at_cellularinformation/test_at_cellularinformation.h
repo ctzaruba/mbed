@@ -17,8 +17,7 @@
 #ifndef TEST_AT_CELLULARINFORMATION_H
 #define TEST_AT_CELLULARINFORMATION_H
 
-class Test_AT_CellularInformation
-{
+class Test_AT_CellularInformation {
 public:
     Test_AT_CellularInformation();
 
@@ -29,6 +28,8 @@ public:
     void test_AT_CellularInformation_get_model();
 
     void test_AT_CellularInformation_get_revision();
+
+    void test_AT_CellularInformation_get_serial_number();
 };
 
 #endif // TEST_AT_CELLULARINFORMATION_H

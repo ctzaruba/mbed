@@ -25,9 +25,9 @@
 #include "mbed_trace.h"
 #define TRACE_GROUP "UCID"
 #else
-#define tr_debug(...) (printf("Neco trace")) //dummies if feature common pal is not added
-#define tr_info(...)  (printf("Neco info")) //dummies if feature common pal is not added
-#define tr_error(...) (printf("Neco error")) //dummies if feature common pal is not added
+#define tr_debug(...) (void(0)) //dummies if feature common pal is not added
+#define tr_info(...)  (void(0)) //dummies if feature common pal is not added
+#define tr_error(...) (void(0)) //dummies if feature common pal is not added
 #endif //defined(FEATURE_COMMON_PAL)
 
 /**
@@ -566,7 +566,7 @@ nsapi_error_t PPPCellularInterface::connect()
         user_specified_apn = true;
     } else {
 #ifndef MBED_CONF_PPP_CELL_IFACE_APN_LOOKUP
-        _apn = "internet"; // 
+        _apn = "internet";
         user_specified_apn = true;
 #endif
     }
@@ -749,7 +749,7 @@ const char *PPPCellularInterface::get_netmask()
 
 const char *PPPCellularInterface::get_gateway()
 {
-    return nsapi_ppp_get_ip_addr(_fh);
+    return nsapi_ppp_get_gw_addr(_fh);
 }
 
 /** Power down modem
@@ -775,11 +775,8 @@ bool PPPCellularInterface::power_up()
     bool success = false;
 
     int retry_count = 0;
-
     while (true) {
         modem_power_up();
-
-
         /* Modem tends to spit out noise during power up - don't confuse the parser */
         _at->flush();
         /* It is mandatory to avoid sending data to the serial port during the first 200 ms
@@ -787,59 +784,10 @@ bool PPPCellularInterface::power_up()
          * Not necessary for all types of modems however. Let's wait just to be on the safe side */
         wait_ms(200);
         _at->set_timeout(1000);
-
-        success = _at->send("AT&K0")  && _at->recv("OK");
-        success = _at->send("AT&K0")  && _at->recv("OK");
-        tr_info("Flow control switched");
-		if(success){
-
-            // Set baud-rate depending on the device type
-
-
-            // SARA-U201
-            if(_at->send("AT+CGMM") && _at->recv("SARA-U201\nOK\n")){
-
-                // Set GPIO 16 (Network LED) to network mode
-                if(!(_at->send("AT+UGPIOC=16,2") && _at->recv("OK"))){
-                    tr_info("network LED cannot be set");
-                } 
-
-                // SARA-U201 supports faster baudrate AT+UGPIOC=16,2
-                if(_at->send("AT+IPR=460800") && _at->recv("OK")){ // 460800
-                    UARTSerial *pointer = (UARTSerial *)_fh;
-                    pointer->set_baud(460800);
-                    wait_ms(10);
-                    break;
-                }
-
-            // SARA-G350
-            }else if(_at->send("AT+CGMM") && _at->recv("SARA-G350\nOK\n")){
-
-                // Set GPIO 16 (Network LED) to network mode
-                if(!(_at->send("AT+UGPIOC=16,2") && _at->recv("OK"))){
-                    tr_info("network LED cannot be set");
-                } 
-
-                // SARA-G350 supports only 115200 baudrate 
-                if(_at->send("AT+IPR=115200") && _at->recv("OK")){ // 460800
-                    UARTSerial *pointer = (UARTSerial *)_fh;
-                    pointer->set_baud(115200);
-                    wait_ms(10);
-                    break;
-                }
-
-            }else{
-
-                if(_at->send("AT+IPR=115200") && _at->recv("OK")){ // 460800
-                    UARTSerial *pointer = (UARTSerial *)_fh;
-                    pointer->set_baud(115200);
-                    wait_ms(10);
-                    break;
-                }
-
-            }
-
-		}
+        if (_at->send("AT") && _at->recv("OK")) {
+            tr_info("Modem Ready.");
+            break;
+        }
 
         if (++retry_count > 10) {
             goto failure;
@@ -849,25 +797,14 @@ bool PPPCellularInterface::power_up()
     _at->set_timeout(8000);
 
     /*For more details regarding DCD and DTR circuitry, please refer to Modem AT manual */
-    /*
     success = _at->send("AT"
                         "E0;" //turn off modem echoing
                         "+CMEE=2;"//turn on verbose responses
                         "&K0"//turn off RTC/CTS handshaking
-                        //"+IPR=115200;"//setup baud rate
-                        "&C1"//set DCD circuit(109), changes in accordance with the carrier detect status
+                        "+IPR=115200;"//setup baud rate
+                        "&C1;"//set DCD circuit(109), changes in accordance with the carrier detect status
                         "&D0")//set DTR circuit, we ignore the state change of DTR
-                        && _at->recv("OK");
-
-    */
-    //Setup basic settings
-    _at->send("ATE0");
-    _at->send("AT+CMEE=2");
-    _at->send("AT&K0");
-    _at->send("AT&C1");
-    _at->send("AT&D0");
-
-
+              && _at->recv("OK");
 
     if (!success) {
         goto failure;

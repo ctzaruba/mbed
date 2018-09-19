@@ -21,6 +21,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "ble/SafeEnum.h"
+#include "ble/ArrayView.h"
 
 /**
  * @addtogroup ble
@@ -128,7 +129,8 @@ struct link_encryption_t : SafeEnum<link_encryption_t, uint8_t> {
         NOT_ENCRYPTED,          /**< The link is not secured. */
         ENCRYPTION_IN_PROGRESS, /**< Link security is being established. */
         ENCRYPTED,              /**< The link is secure. */
-        ENCRYPTED_WITH_MITM     /**< The link is secure and authenticated. */
+        ENCRYPTED_WITH_MITM,    /**< The link is secure and authenticated. */
+        ENCRYPTED_WITH_SC_AND_MITM  /**< The link is secure and authenticated with a secure connection key. */
     };
 
     /**
@@ -261,8 +263,34 @@ private:
     uint8_t ascii[PASSKEY_LEN];
 };
 
+/**
+ * Returns true if every byte is equal to zero
+ */
+template <class byte_array_class>
+bool is_all_zeros(byte_array_class &byte_array) {
+    for (size_t i = 0; i < byte_array.size(); i++) {
+        if (byte_array[i] != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Zero out all bytes
+ */
+template <class byte_array_class>
+void set_all_zeros(byte_array_class &byte_array) {
+    memset(&byte_array[0], 0x00, byte_array.size());
+}
+
 template <size_t array_size>
 struct byte_array_t {
+    /**
+     * Size of the array; accessible at compile time.
+     */
+    static const size_t size_ = array_size;
+
     /**
      * Default to all zeroes
      */
@@ -306,7 +334,14 @@ struct byte_array_t {
     /**
      * Subscript operator to access data content
      */
-    uint8_t& operator[](uint8_t i) {
+    uint8_t& operator[](size_t i) {
+        return _value[i];
+    }
+
+    /**
+     * Subscript operator to access data content
+     */
+    uint8_t operator[](size_t i) const {
         return _value[i];
     }
 
@@ -320,7 +355,7 @@ struct byte_array_t {
     /**
      * Return the pointer to the buffer holding data.
      */
-    uint8_t* buffer() {
+    uint8_t* data() {
         return _value;
     }
 
@@ -334,6 +369,32 @@ struct byte_array_t {
 protected:
     uint8_t _value[array_size];
 };
+
+/**
+ * Construct a fixed size ArrayView from a byte_array_t.
+ *
+ * @param src byte_array_t to create a view from.
+ *
+ * @return An ArrayView to @p src.
+ */
+template<size_t Size>
+ArrayView<uint8_t, Size> make_ArrayView(byte_array_t<Size>& src)
+{
+    return ArrayView<uint8_t, Size>(src.data(), src.size());
+}
+
+/**
+ * Construct a fixed size ArrayView from a const byte_array_t.
+ *
+ * @param src byte_array_t to create a view from.
+ *
+ * @return An ArrayView to @p src.
+ */
+template<size_t Size>
+ArrayView<const uint8_t, Size> make_const_ArrayView(const byte_array_t<Size>& src)
+{
+    return ArrayView<const uint8_t, Size>(src.data(), src.size());
+}
 
 /** 128 bit keys used by paired devices */
 typedef byte_array_t<16> irk_t;
@@ -358,15 +419,18 @@ typedef byte_array_t<32> public_key_coord_t;
 /** Diffie-Hellman key */
 typedef byte_array_t<32> dhkey_t;
 
+/** counter for signed data writes done by GattClient */
+typedef uint32_t sign_count_t;
+
 /**
  * MAC address data type.
  */
 struct address_t : public byte_array_t<6> {
     /**
-     * Create an invalid mac address, equal to FF:FF:FF:FF:FF:FF
+     * Create an invalid mac address, equal to 00:00:00:00:00:00
      */
     address_t() {
-        memset(_value, 0xFF, sizeof(_value));
+        memset(_value, 0x00, sizeof(_value));
     }
 
     /**
@@ -377,6 +441,311 @@ struct address_t : public byte_array_t<6> {
     address_t(const uint8_t *input_value) {
         memcpy(_value, input_value, sizeof(_value));
     }
+};
+
+/**
+ * Type that describes a random device address type.
+ */
+struct random_address_type_t : SafeEnum<random_address_type_t, uint8_t> {
+    /** struct scoped enum wrapped by the class */
+    enum type {
+        STATIC, /**< Random static device address. */
+        NON_RESOLVABLE_PRIVATE, /**< Random non resolvable private address. */
+        RESOLVABLE_PRIVATE /**< Random resolvable private address. */
+    };
+
+    /**
+     * Construct a new instance of random_address_type_t.
+     */
+    random_address_type_t(type value) :
+        SafeEnum<random_address_type_t, uint8_t>(value) { }
+};
+
+/**
+ * Security requirement that can be attached to an attribute operation.
+ */
+struct att_security_requirement_t : SafeEnum<att_security_requirement_t, uint8_t> {
+    /**
+     * Number of bits required to store the value.
+     *
+     * This value can be used to define a bitfield that host a value of this
+     * enum.
+     */
+    static const uint8_t size = 2;
+
+    /** struct scoped enum wrapped by the class */
+    enum type {
+        /**
+         * The operation does not have security requirements.
+         *
+         * It is equivalent to: SecurityMode 1 level 1: No authentication, no
+         * encryption and no signing required.
+         *
+         * @note This security mode is not applicable for signed operation.
+         *
+         * @note Equivalent to SecurityManager::SECURITY_MODE_ENCRYPTION_OPEN_LINK.
+         */
+        NONE,
+
+        /**
+         * The operation requires security and there's no requirement towards
+         * peer authentication.
+         *
+         * @note Security can be achieved either by signing messages or
+         * encrypting the link.
+         *
+         * @note Signing is only applicable for signed write operations.
+         *
+         * @note Equivalent to SecurityManager::SECURITY_MODE_ENCRYPTION_NO_MITM
+         * or SecurityManager::SECURITY_MODE_SIGNED_NO_MITM.
+         */
+        UNAUTHENTICATED,
+
+        /**
+         * The operation requires security and the peer must be authenticated.
+         *
+         * @note Security can be achieved either by signing messages or
+         * encrypting the link.
+         *
+         * @note Equivalent to SecurityManager::SECURITY_MODE_ENCRYPTION_WITH_MITM
+         * or SecurityManager::SECURITY_MODE_SIGNED_WITH_MITM.
+         */
+        AUTHENTICATED,
+
+        /**
+         * The operation require encryption with an authenticated peer that
+         * paired using secure connection pairing.
+         *
+         * @note This security mode is not applicable for signed operation;
+         * security is achieved with link encryption.
+         */
+        SC_AUTHENTICATED
+    };
+
+    /**
+     * Construct a new instance of att_security_requirement_t.
+     */
+    att_security_requirement_t(type value) :
+        SafeEnum<att_security_requirement_t, uint8_t>(value) { }
+};
+
+/**
+ * Type that describes a peer device address type.
+ */
+struct peer_address_type_t :SafeEnum<peer_address_type_t, uint8_t> {
+    /** struct scoped enum wrapped by the class */
+    enum type {
+        /**
+         * Public device address.
+         */
+        PUBLIC = 0,
+
+        /**
+         * Random address.
+         *
+         * Use Gap::getRandomAddressType to retrieve the type of the random
+         * address.
+         */
+        RANDOM,
+
+        /**
+         * A Public address used as a device identity address.
+         */
+        PUBLIC_IDENTITY,
+
+        /**
+         * A Random static address used as a device identity address.
+         */
+        RANDOM_STATIC_IDENTITY
+    };
+
+    /**
+     * Construct a new instance of peer_address_type_t.
+     */
+    peer_address_type_t(type value) :
+        SafeEnum<peer_address_type_t, uint8_t>(value) { }
+
+    /**
+     * Default initialization of peer_address_type_t.
+     */
+    peer_address_type_t() :
+        SafeEnum<peer_address_type_t, uint8_t>(PUBLIC) { }
+};
+
+/**
+ * Type that describes a bluetooth PHY(sical) transport.
+ */
+struct phy_t : SafeEnum<phy_t, uint8_t> {
+    /** struct scoped enum wrapped by the class */
+    enum type {
+        /**
+         * 1Mbit/s LE.
+         *
+         * @note This physical transport was available since Bluetooth 4.0
+         */
+        LE_1M = 1,
+
+        /**
+         * 2Mbit/s LE.
+         *
+         * Modulation is similar to LE_1M but differs in rate. Therefore range
+         * performances are in the same ballpark as LE_1M while the increased rate
+         * minimize time spent to transfer or receive a packet which leads to a
+         * better power consumption and/or faster transfer.
+         *
+         * @note This transport has been introduced with the Bluetooth 5.
+         * @note When operating at 2Mbit/s range is not exactly identical to the
+         * range at 1Mbit/s due to a loss in sensitivity.
+         */
+        LE_2M = 2,
+
+        /**
+         * LE Coded PHY.
+         *
+         * This transport reuse the 1Mbit/s channel with different coding schemes.
+         * Either two (S=2) or eight (S=8) symbols can be used to represent a
+         * bit while the 1Mbit/s transport use 1 symbol to code 1 bit of data.
+         *
+         * Here is the data rate of the two coding schemes:
+         *   - S=2: 500kbit/s
+         *   - S=8: 125kbit/s
+         *
+         * The goal of the coded PHY is to increase the range of BLE devices.
+         * Of course given it takes more time to transfer data, transmission
+         * and reception last longer which leads to an increase in power
+         * consumption.
+         *
+         * @note This transport has been introduced with the Bluetooth 5.
+         */
+        LE_CODED
+    };
+
+    /**
+     * Construct a new instance of phy_t.
+     */
+    phy_t(type value) :
+        SafeEnum<phy_t, uint8_t>(value) { }
+};
+
+/**
+ * Type that describe a set of PHY(sical) transports. This is used to
+ * indicate preference for the PHY transports set within it.
+ */
+class phy_set_t {
+public:
+    enum PhysFlags_t {
+        PHY_SET_1M    = 0x01,
+        PHY_SET_2M    = 0x02,
+        PHY_SET_CODED = 0x04
+    };
+
+    /**
+     * Create set that indicates no preference.
+     */
+    phy_set_t() : _value(0) { }
+
+    /**
+     * Create a set based on the mask specified in the Bluetooth spec.
+     *
+     * @param value Octet containing the set of preferred PHYs
+     */
+    phy_set_t(uint8_t value) : _value(value) { }
+
+    /**
+     * Create a set based on individual settings.
+     *
+     * @param phy_1m Prefer LE 1M
+     * @param phy_2m Prefer LE 2M if avaiable
+     * @param phy_coded Prefer coded modulation if avaiable
+     */
+    phy_set_t(
+        bool phy_1m,
+        bool phy_2m,
+        bool phy_coded
+    ) {
+        set_1m(phy_1m);
+        set_2m(phy_2m);
+        set_coded(phy_coded);
+    }
+
+    /** Prefer 1M PHY. */
+    void set_1m(bool enabled = true) {
+        if (enabled) {
+            _value |= PHY_SET_1M;
+        } else {
+            _value &= ~PHY_SET_1M;
+        }
+    }
+
+    /** Prefer 2M PHY. */
+    void set_2m(bool enabled = true) {
+        if (enabled) {
+            _value |= PHY_SET_2M;
+        } else {
+            _value &= ~PHY_SET_2M;
+        }
+    }
+
+    /** Prefer coded PHY. */
+    void set_coded(bool enabled = true) {
+        if (enabled) {
+            _value |= PHY_SET_CODED;
+        } else {
+            _value &= ~PHY_SET_CODED;
+        }
+    }
+
+    bool get_1m() const {
+        return (_value & PHY_SET_1M);
+    }
+
+    bool get_2m() const {
+        return (_value & PHY_SET_2M);
+    }
+
+    bool get_coded() const {
+        return (_value & PHY_SET_CODED);
+    }
+
+    operator uint8_t() const {
+        return _value;
+    }
+
+    uint8_t value() const {
+        return _value;
+    }
+
+private:
+    uint8_t _value;
+};
+
+/**
+ * Type describing the number of symbols per bit in le coded PHY.
+ */
+struct coded_symbol_per_bit_t :SafeEnum<coded_symbol_per_bit_t, uint8_t> {
+    /** struct scoped enum wrapped by the class */
+    enum type {
+        /**
+         * The Number of symbol used to code a bit is undefined.
+         */
+        UNDEFINED,
+
+        /**
+         * Two symbols to code a bit.
+         */
+        S2,
+
+        /**
+         * Eight symbols to code a bit.
+         */
+        S8
+    };
+
+    /**
+     * Construct a new instance of coded_symbol_per_bit_t.
+     */
+    coded_symbol_per_bit_t(type value) :
+        SafeEnum<coded_symbol_per_bit_t, uint8_t>(value) { }
 };
 
 } // namespace ble

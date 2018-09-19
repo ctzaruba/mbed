@@ -41,11 +41,11 @@ nsapi_error_t QUECTEL_BG96_CellularStack::socket_accept(void *server, void **soc
 
 void QUECTEL_BG96_CellularStack::urc_qiurc()
 {
-    int sock_id=0;
+    int sock_id = 0;
 
     _at.lock();
     (void) _at.skip_param();
-     sock_id = _at.read_int();
+    sock_id = _at.read_int();
     _at.unlock();
 
     for (int i = 0; i < get_max_socket_count(); i++) {
@@ -62,11 +62,6 @@ void QUECTEL_BG96_CellularStack::urc_qiurc()
 int QUECTEL_BG96_CellularStack::get_max_socket_count()
 {
     return BG96_SOCKET_MAX;
-}
-
-int QUECTEL_BG96_CellularStack::get_max_packet_size()
-{
-    return BG96_MAX_PACKET_SIZE;
 }
 
 bool QUECTEL_BG96_CellularStack::is_protocol_supported(nsapi_protocol_t protocol)
@@ -99,7 +94,7 @@ void QUECTEL_BG96_CellularStack::handle_open_socket_response(int &modem_connect_
 }
 nsapi_error_t QUECTEL_BG96_CellularStack::create_socket_impl(CellularSocket *socket)
 {
-    int modem_connect_id;
+    int modem_connect_id = -1;
     int request_connect_id = socket->id;
     int remote_port = 0;
     int err = -1;
@@ -183,7 +178,7 @@ nsapi_error_t QUECTEL_BG96_CellularStack::create_socket_impl(CellularSocket *soc
 }
 
 nsapi_size_or_error_t QUECTEL_BG96_CellularStack::socket_sendto_impl(CellularSocket *socket, const SocketAddress &address,
-        const void *data, nsapi_size_t size)
+                                                                     const void *data, nsapi_size_t size)
 {
     int sent_len = 0;
     int sent_len_before = 0;
@@ -208,7 +203,7 @@ nsapi_size_or_error_t QUECTEL_BG96_CellularStack::socket_sendto_impl(CellularSoc
     _at.cmd_stop();
 
     _at.resp_start(">");
-    _at.write_bytes((uint8_t*)data, size);
+    _at.write_bytes((uint8_t *)data, size);
     _at.resp_start();
     _at.set_stop_tag("\r\n");
     _at.resp_stop();
@@ -232,9 +227,9 @@ nsapi_size_or_error_t QUECTEL_BG96_CellularStack::socket_sendto_impl(CellularSoc
 }
 
 nsapi_size_or_error_t QUECTEL_BG96_CellularStack::socket_recvfrom_impl(CellularSocket *socket, SocketAddress *address,
-        void *buffer, nsapi_size_t size)
+                                                                       void *buffer, nsapi_size_t size)
 {
-    nsapi_size_or_error_t recv_len=0;
+    nsapi_size_or_error_t recv_len = 0;
     int port;
     char ip_address[NSAPI_IP_SIZE + 1];
 
@@ -246,7 +241,9 @@ nsapi_size_or_error_t QUECTEL_BG96_CellularStack::socket_recvfrom_impl(CellularS
     recv_len = _at.read_int();
     _at.read_string(ip_address, sizeof(ip_address));
     port = _at.read_int();
-    _at.read_bytes((uint8_t*)buffer, recv_len);
+    if (recv_len > 0) {
+        _at.read_bytes((uint8_t *)buffer, recv_len);
+    }
     _at.resp_stop();
 
     if (!recv_len || (_at.get_last_error() != NSAPI_ERROR_OK)) {

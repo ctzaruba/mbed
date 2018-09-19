@@ -43,7 +43,7 @@ typedef enum {
 } ADCName;
 
 typedef enum {
-    DAC_0 = 0
+    DAC_1 = (int)DAC_BASE
 } DACName;
 
 typedef enum {
@@ -91,6 +91,10 @@ typedef enum {
     CAN_1 = (int)CAN1_BASE,
     CAN_2 = (int)CAN2_BASE
 } CANName;
+
+typedef enum {
+    QSPI_1 = (int)QSPI_R_BASE,
+} QSPIName;
 
 #ifdef __cplusplus
 }

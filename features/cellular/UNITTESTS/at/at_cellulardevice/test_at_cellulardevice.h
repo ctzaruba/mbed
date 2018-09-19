@@ -17,8 +17,7 @@
 #ifndef TEST_AT_CELLULARDEVICE_H
 #define TEST_AT_CELLULARDEVICE_H
 
-class Test_AT_CellularDevice
-{
+class Test_AT_CellularDevice {
 public:
     Test_AT_CellularDevice();
 
@@ -47,6 +46,14 @@ public:
     void test_AT_CellularDevice_close_sim();
 
     void test_AT_CellularDevice_close_information();
+
+    void test_AT_CellularDevice_set_timeout();
+
+    void test_AT_CellularDevice_modem_debug_on();
+
+    void test_AT_CellularDevice_get_stack();
+
+    void test_AT_CellularDevice_get_send_delay();
 };
 
 #endif // TEST_AT_CELLULARDEVICE_H

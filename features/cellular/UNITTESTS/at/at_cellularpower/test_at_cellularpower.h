@@ -17,8 +17,7 @@
 #ifndef TEST_AT_CELLULARPOWER_H
 #define TEST_AT_CELLULARPOWER_H
 
-class Test_AT_CellularPower
-{
+class Test_AT_CellularPower {
 public:
     Test_AT_CellularPower();
 
@@ -39,6 +38,12 @@ public:
     void test_AT_CellularPower_opt_power_save_mode();
 
     void test_AT_CellularPower_opt_receive_period();
+
+    void test_AT_CellularPower_is_device_ready();
+
+    void test_AT_CellularPower_set_device_ready_urc_cb();
+
+    void test_AT_CellularPower_remove_device_ready_urc_cb();
 };
 
 #endif // TEST_AT_CELLULARPOWER_H

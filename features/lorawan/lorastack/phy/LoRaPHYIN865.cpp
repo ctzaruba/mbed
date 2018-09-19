@@ -210,7 +210,7 @@ static const channel_params_t IN865_LC3 = { 865985000, 0, { ( ( DR_5 << 4 ) | DR
 /*!
  * Data rates table definition
  */
-static const uint8_t datarates_IN865[]  = { 12, 11, 10,  9,  8,  7,  7, 50 };
+static const uint8_t datarates_IN865[]  = { 12, 11, 10,  9,  8,  7,  0, 50 };
 
 /*!
  * Bandwidths table definition in Hz
@@ -232,15 +232,17 @@ static const uint8_t max_payloads_with_repeater[] = { 51, 51, 51, 115, 222, 222,
  */
 static const int8_t rx1_dr_offset_IN865[] = { 0, 1, 2, 3, 4, 5, -1, -2 };
 
-LoRaPHYIN865::LoRaPHYIN865(LoRaWANTimeHandler &lora_time)
-        : LoRaPHY(lora_time)
+LoRaPHYIN865::LoRaPHYIN865()
 {
     bands[0] = IN865_BAND0;
 
     // Default Channels are always enabled, rest will be added later
     channels[0] = IN865_LC1;
+    channels[0].band = 0;
     channels[1] = IN865_LC2;
+    channels[1].band = 0;
     channels[2] = IN865_LC3;
+    channels[2].band = 0;
 
     // Initialize the channels default mask
     default_channel_mask[0] = LC(1) + LC(2) + LC(3);
