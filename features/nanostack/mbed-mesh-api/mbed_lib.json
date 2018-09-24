@@ -119,11 +119,11 @@
             "mbed-mesh-api.heap-size": 14000
         },
         "BYZANCE_IODAG3E": {
-            "6lowpan-nd-device-type": "NET_6LOWPAN_ROUTER"
+            "6lowpan-nd-device-type": "NET_6LOWPAN_ROUTER",
             "mbed-mesh-api.heap-size": 20480
         },
         "BYZANCE_IODAG3L": {
-            "6lowpan-nd-device-type": "NET_6LOWPAN_SLEEPY_HOST"
+            "6lowpan-nd-device-type": "NET_6LOWPAN_SLEEPY_HOST",
             "mbed-mesh-api.heap-size": 20480
         }
 
