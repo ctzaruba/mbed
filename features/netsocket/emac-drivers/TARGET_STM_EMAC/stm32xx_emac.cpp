@@ -23,6 +23,24 @@
 #define STM_ETH_MTU_SIZE        1500
 #define STM_ETH_IF_NAME         "st"
 
+#define EMAC_DEBUG_ENABLED 0
+
+#define BYZANCE_USE_ETH_HEAP
+
+#if EMAC_DEBUG_ENABLED
+		#define EMAC_DEBUG(...);			printf(__VA_ARGS__);
+#else
+		#define EMAC_DEBUG(...);			{}
+#endif
+
+#if defined(BYZANCE_USE_ETH_HEAP)
+
+//allocate pointers in .bss 
+ETH_DMADescTypeDef* DMARxDscrTab;
+ETH_DMADescTypeDef* DMATxDscrTab;
+uint8_t** Rx_Buff;
+uint8_t** Tx_Buff;
+#else
 #if defined (__ICCARM__)   /*!< IAR Compiler */
 #pragma data_alignment=4
 #endif
@@ -42,6 +60,7 @@ __ALIGN_BEGIN uint8_t Rx_Buff[ETH_RXBUFNB][ETH_RX_BUF_SIZE] __ALIGN_END; /* Ethe
 #pragma data_alignment=4
 #endif
 __ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END; /* Ethernet Transmit Buffer */
+#endif
 
 __weak uint8_t mbed_otp_mac_address(char *mac);
 void mbed_default_mac_address(char *mac);
@@ -130,9 +149,46 @@ bool STM32_EMAC::low_level_init_successful()
     HAL_ETH_Init(&EthHandle);
 
     /* Initialize Tx Descriptors list: Chain Mode */
+    #if defined(BYZANCE_USE_ETH_HEAP)
+    uint8_t* tempTX;
+    Tx_Buff = (uint8_t**)malloc(ETH_TXBUFNB * sizeof(uint8_t*));
+    tempTX = (uint8_t*)malloc(ETH_TXBUFNB * ETH_TX_BUF_SIZE);
+    if(tempTX ==0 || Tx_Buff==0){
+        EMAC_DEBUG("error allocate TX buf - is .bss in CCM?\n");
+        return false;
+    }
+    for (int i = 0; i < ETH_TXBUFNB; i++) {
+      Tx_Buff[i] = tempTX + (i * ETH_TX_BUF_SIZE);
+    }
+    DMATxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_TXBUFNB*sizeof(ETH_DMADescTypeDef));
+    if(DMATxDscrTab==0){
+        EMAC_DEBUG("TX DMA malloc failed - is .bss in CCM?\n");
+        return false;
+    }
+    #endif
+    
     HAL_ETH_DMATxDescListInit(&EthHandle, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
 
     /* Initialize Rx Descriptors list: Chain Mode  */
+    #if defined(BYZANCE_USE_ETH_HEAP)
+    uint8_t* tempRX;
+    Rx_Buff = (uint8_t**)malloc(ETH_RXBUFNB * sizeof(uint8_t*));   //malloc pointers to buffers
+    tempRX = (uint8_t*)malloc(ETH_RXBUFNB * ETH_RX_BUF_SIZE);     //malloc buffers
+    if(tempRX == 0 || Rx_Buff==0){     //check buffers
+        EMAC_DEBUG("error allocate RX buf - is .bss in CCM?\n");
+        return false;
+    }
+    //fill pointers
+    for (int i = 0; i < ETH_RXBUFNB; i++) {
+      Rx_Buff[i] = tempRX + (i * ETH_RX_BUF_SIZE);
+    }
+    //malloc DMA description table
+    DMARxDscrTab=(ETH_DMADescTypeDef *)malloc(ETH_RXBUFNB*sizeof(ETH_DMADescTypeDef));
+    if(DMARxDscrTab==0){     //check it
+        EMAC_DEBUG("RX DMA malloc failed - is .bss in CCM?\n");
+        return false;
+    }
+    #endif
     HAL_ETH_DMARxDescListInit(&EthHandle, DMARxDscrTab, &Rx_Buff[0][0], ETH_RXBUFNB);
 
     /* Configure MAC */

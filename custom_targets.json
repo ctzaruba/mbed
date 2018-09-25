@@ -3,7 +3,7 @@
         "inherits": ["Target"],
         "core": "Cortex-M4F",
         "progen": {"target": "Byzance-IodaG3E"},
-        "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
+        "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI", "STM_EMAC"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
         "features": ["LWIP", "COMMON_PAL", "NANOSTACK"],
@@ -40,12 +40,15 @@
             }         
         },
         "macros_add": ["RTC_LSI=1","MBEDTLS_ENTROPY_HARDWARE_ALT"],
-        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES", "TRNG", "LOWPOWERTIMER"]        
+        "device_has": ["ANALOGIN", "ANALOGOUT", "ERROR_RED", "I2C", "I2CSLAVE", "INTERRUPTIN", "PORTIN", "PORTINOUT", "PORTOUT", "PWMOUT", "RTC", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SLEEP", "SPI", "SPISLAVE", "SPI_ASYNCH", "STDIO_MESSAGES", "TRNG", "LOWPOWERTIMER", "EMAC"],
+        "overrides": {
+            "network-default-interface-type": "ETHERNET"
+        }        
     },
     "BYZANCE_IODAG3L": {
         "inherits": ["Target"],
         "core": "Cortex-M4F",
-        "progen": {"target": "Byzance-IodaG3E"},
+        "progen": {"target": "Byzance-IodaG3L"},
         "extra_labels": ["STM", "STM32F4", "STM32F437", "STM32F437II", "STM32F437xI"],
         "supported_toolchains": ["GCC_ARM"],
         "default_toolchain": "GCC_ARM",
@@ -109,7 +112,6 @@
                 "macro_name": "HSE_VALUE"
             }  
         },
-        "exclude_paths": ["rtos", "events", "features/netsocket","features/frameworks", "features/mbedtls", "features/filesystem", "features/cellular", "features/lorawan", "features/nvstore"],
         "device_has": ["ERROR_RED", "INTERRUPTIN", "SERIAL", "SERIAL_ASYNCH", "SERIAL_FC", "SPI", "STDIO_MESSAGES"]
     }
 }

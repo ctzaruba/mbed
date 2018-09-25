@@ -168,3 +168,7 @@ MBED_WEAK MeshInterface *MeshInterface::get_target_default_instance()
     return &lowpan;
 }
 #endif
+
+void LoWPANNDInterface::set_credentials(char *name, uint8_t key[16]){
+	nd_tasklet_set_credentials(name,key);
+}
