@@ -25,9 +25,9 @@
 #include "mbed_trace.h"
 #define TRACE_GROUP "UCID"
 #else
-#define tr_debug(...) (printf("Neco trace")) //dummies if feature common pal is not added
-#define tr_info(...)  (printf("Neco info")) //dummies if feature common pal is not added
-#define tr_error(...) (printf("Neco error")) //dummies if feature common pal is not added
+#define tr_debug(...) (void(0)) //dummies if feature common pal is not added
+#define tr_info(...)  (void(0)) //dummies if feature common pal is not added
+#define tr_error(...) (void(0)) //dummies if feature common pal is not added
 #endif //defined(FEATURE_COMMON_PAL)
 
 /**
@@ -793,8 +793,16 @@ bool PPPCellularInterface::power_up()
         tr_info("Flow control switched");
 		if(success){
 
-            // Set baud-rate depending on the device type
 
+            // Next section sets communication parameters depending on device type (See ticket HW 1233)
+            // Different Ublox devices support different maximal UART speed, thus we have to request the type with AT command 
+            // ----------------------- _at->send("AT+CGMM") ---------------
+            // SARA-U201 supports max 460800 bauds
+            // SARA-G350 supports max 115200 bauds
+            // Other devices will be set to default speed 115200 bauds
+
+            // In this section is also set the network LED on UBLOX devices with command
+            // ------- send("AT+UGPIOC=<GPIO_PIN>,2") --------------------
 
             // SARA-U201
             if(_at->send("AT+CGMM") && _at->recv("SARA-U201\nOK\n")){
@@ -828,6 +836,7 @@ bool PPPCellularInterface::power_up()
                     break;
                 }
 
+            // Other devices
             }else{
 
                 if(_at->send("AT+IPR=115200") && _at->recv("OK")){ // 460800
@@ -860,6 +869,10 @@ bool PPPCellularInterface::power_up()
                         && _at->recv("OK");
 
     */
+
+    // Following set of settings commands cannot be put in one long command, because Ublox Device SARA-G350 is not able to 
+    // understand it. Thus it is needed to spread them. (See Ticket HW 1233)
+
     //Setup basic settings
     _at->send("ATE0");
     _at->send("AT+CMEE=2");
