@@ -81,6 +81,9 @@
         },
         "EFR32": {
             "stdio-baud-rate": 115200
+        },
+        "BYZANCE_IODAG3E": {
+            "default-serial-baud-rate": 115200
         }
     }
 }
