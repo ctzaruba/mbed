@@ -148,6 +148,12 @@ public:
      */
     UARTSerial *get_serial();
 
+    /** Set blocking.
+     *
+     * @param blocking true if blocking
+     */
+    virtual nsapi_error_t set_blocking(bool blocking);
+
 protected:
 
     /** Provide access to the NetworkStack object
@@ -168,6 +174,7 @@ private:
 
     bool _is_connected;
     bool _is_initialized;
+    bool _blocking;
 #if USE_APN_LOOKUP
     bool _credentials_set;
 #endif // #if USE_APN_LOOKUP

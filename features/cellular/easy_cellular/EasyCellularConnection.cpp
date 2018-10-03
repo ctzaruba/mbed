@@ -65,7 +65,7 @@ void EasyCellularConnection::network_callback(nsapi_event_t ev, intptr_t ptr)
 EasyCellularConnection::EasyCellularConnection(bool debug) :
     _is_connected(false), _is_initialized(false), _target_state(CellularConnectionFSM::STATE_POWER_ON), _cellularSerial(
         MDMTXD, MDMRXD, MBED_CONF_PLATFORM_DEFAULT_SERIAL_BAUD_RATE), _cellularSemaphore(0), _cellularConnectionFSM(0), _credentials_err(
-            NSAPI_ERROR_OK), _status_cb(0)
+            NSAPI_ERROR_OK), _status_cb(0), _blocking(false)
 {
     tr_info("EasyCellularConnection()");
 #if USE_APN_LOOKUP
@@ -222,6 +222,9 @@ nsapi_error_t EasyCellularConnection::connect()
     _target_state = CellularConnectionFSM::STATE_CONNECTED;
     err = _cellularConnectionFSM->continue_to_state(_target_state);
     if (err == NSAPI_ERROR_OK) {
+    	if(!_blocking){		//dont wait if not blocking
+			return NSAPI_ERROR_IN_PROGRESS;
+		}
         int ret_wait = _cellularSemaphore.wait(10 * 60 * 1000); // cellular network searching may take several minutes
         if (ret_wait != 1) {
             tr_info("No cellular connection");
@@ -344,6 +347,11 @@ CellularDevice *EasyCellularConnection::get_device()
 UARTSerial *EasyCellularConnection::get_serial()
 {
     return &_cellularSerial;
+}
+
+nsapi_error_t EasyCellularConnection::set_blocking(bool blocking){
+	_blocking = blocking;
+	return NSAPI_ERROR_OK;
 }
 
 } // namespace
