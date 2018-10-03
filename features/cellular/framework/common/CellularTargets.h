@@ -37,6 +37,8 @@ namespace mbed {
 #endif
 #elif TARGET_UBLOX_C027
 #define CELLULAR_DEVICE UBLOX_PPP
+#elif TARGET_BYZANCE_IODAG3E
+#define CELLULAR_DEVICE BYZANCE_UBLOX_PPP
 #else
 //#error Cellular target not defined, see cellular/targets.h
 //#define CELLULAR_TARGET <target-modem>
