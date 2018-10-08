@@ -157,6 +157,9 @@
             "tcp-wnd": "(TCP_MSS * 8)",
             "pbuf-pool-size": 16,
             "mem-size": 51200
+        },
+        "BYZANCE_IODAG3E": {
+            "mem-size": 16362
         }
     }
 }
