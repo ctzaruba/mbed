@@ -57,7 +57,6 @@ nsapi_error_t BYZANCE_UBLOX_PPP_CellularPower::off()
 
 nsapi_error_t BYZANCE_UBLOX_PPP_CellularPower::set_at_mode()
 {
-	printf("set at mode called\n");
 	char buf[64];
 	memset(buf,0,sizeof(buf));
     _at.lock();
