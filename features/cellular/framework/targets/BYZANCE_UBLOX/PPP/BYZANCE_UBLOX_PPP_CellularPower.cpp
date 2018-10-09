@@ -62,7 +62,7 @@ nsapi_error_t BYZANCE_UBLOX_PPP_CellularPower::set_at_mode()
 	memset(buf,0,sizeof(buf));
     _at.lock();
     _at.flush();
-    _at.cmd_start("AT&K0"); //setup modem not to use hardware handshaking
+    _at.cmd_start("AT&K0E0"); //setup modem not to use hardware handshaking
     _at.cmd_stop();
     _at.resp_start();
     _at.resp_stop();
@@ -70,7 +70,6 @@ nsapi_error_t BYZANCE_UBLOX_PPP_CellularPower::set_at_mode()
     _at.cmd_start("ATE0"); // echo off
     _at.cmd_stop();
     _at.resp_start();
-
     _at.resp_stop();
 
     _at.cmd_start("AT+CMEE=1"); // verbose responses
@@ -80,8 +79,7 @@ nsapi_error_t BYZANCE_UBLOX_PPP_CellularPower::set_at_mode()
 
     _at.cmd_start("AT+UGPIOC=16,2"); // Set GPIO 16 (Network LED) to network mode
     _at.cmd_stop();
-    _at.resp_start("OK");
-    printf("UGPIOC info resp %d\n",_at.info_resp());
+    _at.resp_start();
     _at.resp_stop();
 
     _at.cmd_start("AT+CGMM"); // get version
