@@ -21,7 +21,7 @@
 
 using namespace mbed;
 
-BYZANCE_UBLOX_PPP_CellularPower::BYZANCE_UBLOX_PPP_CellularPower(ATHandler &atHandler) : AT_CellularPower(atHandler), _rst(X01,PIN_OUTPUT,OpenDrain,0)
+BYZANCE_UBLOX_PPP_CellularPower::BYZANCE_UBLOX_PPP_CellularPower(ATHandler &atHandler) : AT_CellularPower(atHandler), _rst(X01)
 {
 
 }
@@ -34,9 +34,12 @@ BYZANCE_UBLOX_PPP_CellularPower::~BYZANCE_UBLOX_PPP_CellularPower()
 nsapi_error_t BYZANCE_UBLOX_PPP_CellularPower::on()
 {
 	_rst = 0;
-	Thread::wait(50);
+	_rst.output();
+	_rst = 0;
+	Thread::wait(200);
 	UARTSerial *pointer = (UARTSerial *)_at.get_file_handle();
 	pointer->set_baud(115200);
+	_rst.input();
 	_rst = 1;
 	//Thread::wait(100);
 #if MODEM_ON_BOARD
