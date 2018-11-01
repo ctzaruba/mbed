@@ -18,6 +18,7 @@
 #include "BYZANCE_UBLOX_PPP.h"
 #include "BYZANCE_UBLOX_PPP_CellularNetwork.h"
 #include "BYZANCE_UBLOX_PPP_CellularPower.h"
+#include "BYZANCE_UBLOX_PPP_CellularSIM.h"
 
 using namespace mbed;
 using namespace events;
@@ -56,4 +57,18 @@ CellularPower *BYZANCE_UBLOX_PPP::open_power(FileHandle *fh)
         }
     }
     return _power;
+}
+
+CellularSIM *BYZANCE_UBLOX_PPP::open_sim(FileHandle *fh)
+{
+    if (!_sim) {
+        ATHandler *atHandler = get_at_handler(fh);
+        if (atHandler) {
+            _sim = new BYZANCE_UBLOX_PPP_CellularSIM(*atHandler);
+            if (!_sim) {
+                release_at_handler(atHandler);
+            }
+        }
+    }
+    return _sim;
 }

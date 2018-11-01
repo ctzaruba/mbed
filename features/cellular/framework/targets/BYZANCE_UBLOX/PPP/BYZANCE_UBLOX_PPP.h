@@ -31,6 +31,7 @@ public:
 public: // CellularDevice
     virtual CellularNetwork *open_network(FileHandle *fh);
     virtual CellularPower *open_power(FileHandle *fh);
+    virtual CellularSIM *open_sim(FileHandle *fh);
 };
 
 MBED_DEPRECATED_SINCE("mbed-os-5.9", "This API will be deprecated, Use BYZANCE_UBLOX_PPP instead of BYZANCE_UBLOX_LISA_U.")
