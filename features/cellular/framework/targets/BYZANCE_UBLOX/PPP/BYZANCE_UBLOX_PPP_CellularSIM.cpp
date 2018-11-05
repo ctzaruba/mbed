@@ -58,57 +58,74 @@ nsapi_error_t BYZANCE_UBLOX_PPP_CellularSIM::get_imsi(char *imsi)
 		This function os called when the GPRS/LTE modul is being connected and the connect() method is called from EasyCellularConnection
     */
 
+        
+    int len = 0;
+    int cnt = 0;
 
-    // Create buffer for ICCID, which usually has 18 digits + ending char \0
+    // Ublox sometimes dont respond for command when the SIM card is accessed, thus its tried until its done correctely. 
+    while(_imsi == NULL && cnt < 6){
+
+        // Mutex 
+        _at.lock();
+        // Send AT command to Ublox
+        _at.cmd_start("AT+CIMI");
+        _at.cmd_stop();
+        _at.resp_start();
+        len = _at.read_string(imsi, MAX_IMSI_LENGTH);
+
+
+        if (len > 0) {
+
+
+            imsi[15] = '\0';
+        
+            if(_imsi == NULL){
+                _imsi = (char*) malloc((16)*sizeof(char));
+            }
+
+            // IMSI has usually 15 numbers 
+            memcpy(_imsi, imsi, 16);
+
+        }
+
+        _at.resp_stop();
+        _at.unlock();
+
+        cnt++;
+
+    }
+
+
+     // Create buffer for ICCID, which usually has 18 digits + ending char \0
     int buf_size = 18+1;
     char buf[buf_size];
 
     // SEND AT command to UBlox
     _at.lock();
-    _at.cmd_start("AT+CCID?");
+    _at.cmd_start("AT+CCID");
     _at.cmd_stop();
     _at.resp_start("+CCID:");
     // recieve data
-    int len = _at.read_string(buf, buf_size);
-    _at.resp_stop();
+    len = _at.read_string(buf, buf_size);
+    
 
     // Copy string to class private variable _iccid
     if(len > 0){
 
-    	buf[buf_size-1] = '\0';
-    	if(_iccid == NULL){
-        	_iccid = (char*) malloc((buf_size)*sizeof(char));
-       	}
+        buf[buf_size-1] = '\0';
+        if(_iccid == NULL){
+            _iccid = (char*) malloc((buf_size)*sizeof(char));
+        }
 
-       	memcpy(_iccid, buf, buf_size);
-
-    }
-
-    // Send AT command to Ublox
-    _at.lock();
-    _at.cmd_start("AT+CIMI");
-    _at.cmd_stop();
-    _at.resp_start();
-    len = _at.read_string(imsi, MAX_IMSI_LENGTH);
-
-
-    if (len > 0) {
-
-
-        imsi[15] = '\0';
-    
-        if(_imsi == NULL){
-        	_imsi = (char*) malloc((16)*sizeof(char));
-       	}
-
-       	// IMSI has usually 15 numbers 
-       	memcpy(_imsi, imsi, 16);
+        memcpy(_iccid, buf, buf_size);
 
     }
-
-
 
     _at.resp_stop();
+
     return _at.unlock_return_error();
+
+    /* END OF BYZANCE HACK*/
+    
 }
 
