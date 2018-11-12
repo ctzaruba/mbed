@@ -97,7 +97,7 @@ nsapi_error_t BYZANCE_UBLOX_PPP_CellularSIM::get_imsi(char *imsi)
 
 
      // Create buffer for ICCID, which usually has 18 digits + ending char \0
-    int buf_size = 18+1;
+    int buf_size = 19+1;
     char buf[buf_size];
 
     // SEND AT command to UBlox
