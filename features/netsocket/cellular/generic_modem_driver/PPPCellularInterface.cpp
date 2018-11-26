@@ -21,14 +21,8 @@
 #if MBED_CONF_PPP_CELL_IFACE_APN_LOOKUP
 #include "APN_db.h"
 #endif //MBED_CONF_PPP_CELL_IFACE_APN_LOOKUP
-#if defined(FEATURE_COMMON_PAL)
 #include "mbed_trace.h"
 #define TRACE_GROUP "UCID"
-#else
-#define tr_debug(...) (void(0)) //dummies if feature common pal is not added
-#define tr_info(...)  (void(0)) //dummies if feature common pal is not added
-#define tr_error(...) (void(0)) //dummies if feature common pal is not added
-#endif //defined(FEATURE_COMMON_PAL)
 
 /**
  * PDP (packet data profile) Context
@@ -91,7 +85,7 @@ static bool get_MEID(ATCmdParser *at)
 {
     // Mobile equipment identifier
     bool success = at->send("AT+GSN")
-            && at->recv("%18[^\n]\nOK\n", dev_info.meid);
+                   && at->recv("%18[^\n]\nOK\n", dev_info.meid);
     tr_debug("DevInfo: MEID=%s", dev_info.meid);
     return success;
 }
@@ -156,10 +150,12 @@ static nsapi_error_t do_sim_pin_check(ATCmdParser *at, const char *pin)
         success = at->send("AT+CLCK=\"SC\",1,\"%s\"", pin) && at->recv("OK");
     } else {
         /* use the SIM unlocked */
-        success = at->send("AT+CLCK=\"SC\",0,\"%s\"",pin) && at->recv("OK");
+        success = at->send("AT+CLCK=\"SC\",0,\"%s\"", pin) && at->recv("OK");
     }
 
-    if (success) return NSAPI_ERROR_OK;
+    if (success) {
+        return NSAPI_ERROR_OK;
+    }
 
     return NSAPI_ERROR_AUTH_FAILURE;
 }
@@ -170,12 +166,12 @@ static nsapi_error_t do_sim_pin_check(ATCmdParser *at, const char *pin)
 static nsapi_error_t do_change_sim_pin(ATCmdParser *at, const char *old_pin, const char *new_pin)
 {
     /* changes the SIM pin */
-       bool success = at->send("AT+CPWD=\"SC\",\"%s\",\"%s\"", old_pin, new_pin) && at->recv("OK");
-       if (success) {
-           return NSAPI_ERROR_OK;
-       }
+    bool success = at->send("AT+CPWD=\"SC\",\"%s\",\"%s\"", old_pin, new_pin) && at->recv("OK");
+    if (success) {
+        return NSAPI_ERROR_OK;
+    }
 
-       return NSAPI_ERROR_AUTH_FAILURE;
+    return NSAPI_ERROR_AUTH_FAILURE;
 }
 
 static void set_nwk_reg_status_csd(unsigned int status)
@@ -240,15 +236,15 @@ static void set_nwk_reg_status_psd(unsigned int status)
 
 static bool is_registered_csd()
 {
-  return (dev_info.reg_status_csd == CSD_REGISTERED) ||
-          (dev_info.reg_status_csd == CSD_REGISTERED_ROAMING) ||
-          (dev_info.reg_status_csd == CSD_CSFB_NOT_PREFERRED);
+    return (dev_info.reg_status_csd == CSD_REGISTERED) ||
+           (dev_info.reg_status_csd == CSD_REGISTERED_ROAMING) ||
+           (dev_info.reg_status_csd == CSD_CSFB_NOT_PREFERRED);
 }
 
 static bool is_registered_psd()
 {
     return (dev_info.reg_status_psd == PSD_REGISTERED) ||
-            (dev_info.reg_status_psd == PSD_REGISTERED_ROAMING);
+           (dev_info.reg_status_psd == PSD_REGISTERED_ROAMING);
 }
 
 PPPCellularInterface::PPPCellularInterface(FileHandle *fh, bool debug)
@@ -335,70 +331,70 @@ void PPPCellularInterface::set_new_sim_pin(const char *new_pin)
 bool PPPCellularInterface::nwk_registration(uint8_t nwk_type)
 {
     bool success = false;
-     bool registered = false;
+    bool registered = false;
 
-     char str[35];
-     int retcode;
-     int retry_counter = 0;
-     unsigned int reg_status;
+    char str[35];
+    int retcode;
+    int retry_counter = 0;
+    unsigned int reg_status;
 
-     success = nwk_type == PACKET_SWITCHED ?
-                     _at->send("AT+CGREG=0") :
-                     _at->send("AT+CREG=0") && _at->recv("OK\n");
+    success = nwk_type == PACKET_SWITCHED ?
+              _at->send("AT+CGREG=0") :
+              _at->send("AT+CREG=0") && _at->recv("OK\n");
 
-     success = _at->send("AT+COPS=0") //initiate auto-registration
-                    && _at->recv("OK");
-     if (!success) {
-         tr_error("Modem not responding.");
-         return false;
-     }
+    success = _at->send("AT+COPS=0") //initiate auto-registration
+              && _at->recv("OK");
+    if (!success) {
+        tr_error("Modem not responding.");
+        return false;
+    }
 
-     //Network search
-     //If not registered after 60 attempts, i.e., 30 seconds wait, give up
-     tr_debug("Searching Network ...");
+    //Network search
+    //If not registered after 60 attempts, i.e., 30 seconds wait, give up
+    tr_debug("Searching Network ...");
 
-     while (!registered) {
+    while (!registered) {
 
-         if (retry_counter > 60) {
-             success = false;
-             goto give_up;
-         }
+        if (retry_counter > 60) {
+            success = false;
+            goto give_up;
+        }
 
-         success = nwk_type == PACKET_SWITCHED ?
-                         _at->send("AT+CGREG?")
-                         && _at->recv("+CGREG: %34[^\n]\n", str)
-                         && _at->recv("OK\n") :
-                         _at->send("AT+CREG?")
-                         && _at->recv("+CREG: %34[^\n]\n", str)
-                         && _at->recv("OK\n");
+        success = nwk_type == PACKET_SWITCHED ?
+                  _at->send("AT+CGREG?")
+                  && _at->recv("+CGREG: %34[^\n]\n", str)
+                  && _at->recv("OK\n") :
+                  _at->send("AT+CREG?")
+                  && _at->recv("+CREG: %34[^\n]\n", str)
+                  && _at->recv("OK\n");
 
-         retcode = sscanf(str, "%*u,%u", &reg_status);
+        retcode = sscanf(str, "%*u,%u", &reg_status);
 
-         if (retcode >= 1) {
-             if (nwk_type == PACKET_SWITCHED) {
-                 set_nwk_reg_status_psd(reg_status);
-                 if (is_registered_psd()) {
-                     registered = true;
-                 }
-             } else if (nwk_type == CIRCUIT_SWITCHED) {
-                 set_nwk_reg_status_csd(reg_status);
-                 if (is_registered_csd()) {
-                     registered = true;
-                 }
-             }
-         }
+        if (retcode >= 1) {
+            if (nwk_type == PACKET_SWITCHED) {
+                set_nwk_reg_status_psd(reg_status);
+                if (is_registered_psd()) {
+                    registered = true;
+                }
+            } else if (nwk_type == CIRCUIT_SWITCHED) {
+                set_nwk_reg_status_csd(reg_status);
+                if (is_registered_csd()) {
+                    registered = true;
+                }
+            }
+        }
 
-         if (registered) {
-             break;
-         } else {
-             wait_ms(500);
-         }
+        if (registered) {
+            break;
+        } else {
+            wait_ms(500);
+        }
 
-         retry_counter++;
-     }
+        retry_counter++;
+    }
 
- give_up:
-     return registered;
+give_up:
+    return registered;
 }
 
 bool PPPCellularInterface::is_connected()
@@ -444,7 +440,8 @@ nsapi_error_t PPPCellularInterface::initialize_sim_card()
     return nsapi_error;
 }
 
-void PPPCellularInterface::set_sim_pin(const char *pin) {
+void PPPCellularInterface::set_sim_pin(const char *pin)
+{
     /* overwrite the default pin by user provided pin */
     _pin = pin;
 }
@@ -473,11 +470,11 @@ nsapi_error_t PPPCellularInterface::setup_context_and_credentials()
 retry_without_dual_stack:
 #endif
     success = _at->send("AT"
-                          "+FCLASS=0;" // set to connection (ATD) to data mode
-                          "+CGDCONT=" CTX ",\"%s\",\"%s%s\"",
-                          pdp_type, auth, _apn
-                         )
-                   && _at->recv("OK");
+                        "+FCLASS=0;" // set to connection (ATD) to data mode
+                        "+CGDCONT=" CTX ",\"%s\",\"%s%s\"",
+                        pdp_type, auth, _apn
+                       )
+              && _at->recv("OK");
 
 #if NSAPI_PPP_IPV4_AVAILABLE && NSAPI_PPP_IPV6_AVAILABLE
     if (_stack == IPV4V6_STACK) {
@@ -513,7 +510,7 @@ void PPPCellularInterface::setup_at_parser()
     }
 
     _at = new ATCmdParser(_fh, OUTPUT_ENTER_KEY, AT_PARSER_BUFFER_SIZE, AT_PARSER_TIMEOUT,
-                         _debug_trace_on ? true : false);
+                          _debug_trace_on ? true : false);
 
     /* Error cases, out of band handling  */
     _at->oob("ERROR", callback(parser_abort, _at));
@@ -566,7 +563,7 @@ nsapi_error_t PPPCellularInterface::connect()
         user_specified_apn = true;
     } else {
 #ifndef MBED_CONF_PPP_CELL_IFACE_APN_LOOKUP
-        _apn = "internet"; // 
+        _apn = "internet";
         user_specified_apn = true;
 #endif
     }
@@ -583,7 +580,7 @@ nsapi_error_t PPPCellularInterface::connect()
     }
 
     do {
-        retry_init:
+retry_init:
 
         retcode = NSAPI_ERROR_OK;
 
@@ -608,12 +605,12 @@ nsapi_error_t PPPCellularInterface::connect()
             }
 
             success = nwk_registration(PACKET_SWITCHED) //perform network registration
-            && get_CCID(_at)//get integrated circuit ID of the SIM
-            && get_IMSI(_at)//get international mobile subscriber information
-            && get_IMEI(_at)//get international mobile equipment identifier
-            && get_MEID(_at)//its same as IMEI
-            && set_CMGF(_at)//set message format for SMS
-            && set_CNMI(_at);//set new SMS indication
+                      && get_CCID(_at)//get integrated circuit ID of the SIM
+                      && get_IMSI(_at)//get international mobile subscriber information
+                      && get_IMEI(_at)//get international mobile equipment identifier
+                      && get_MEID(_at)//its same as IMEI
+                      && set_CMGF(_at)//set message format for SMS
+                      && set_CNMI(_at);//set new SMS indication
 
             if (!success) {
                 retcode = NSAPI_ERROR_NO_CONNECTION;
@@ -712,7 +709,7 @@ nsapi_error_t PPPCellularInterface::connect()
             _connect_status = NSAPI_STATUS_GLOBAL_UP;
         }
     } while ((_connect_status == NSAPI_STATUS_CONNECTING && _connect_is_blocking) &&
-            apn_config && *apn_config);
+             apn_config && *apn_config);
 
 
     if (retcode != NSAPI_ERROR_OK) {
@@ -749,7 +746,7 @@ const char *PPPCellularInterface::get_netmask()
 
 const char *PPPCellularInterface::get_gateway()
 {
-    return nsapi_ppp_get_ip_addr(_fh);
+    return nsapi_ppp_get_gw_addr(_fh);
 }
 
 /** Power down modem
@@ -775,11 +772,8 @@ bool PPPCellularInterface::power_up()
     bool success = false;
 
     int retry_count = 0;
-
     while (true) {
         modem_power_up();
-
-
         /* Modem tends to spit out noise during power up - don't confuse the parser */
         _at->flush();
         /* It is mandatory to avoid sending data to the serial port during the first 200 ms
@@ -787,68 +781,10 @@ bool PPPCellularInterface::power_up()
          * Not necessary for all types of modems however. Let's wait just to be on the safe side */
         wait_ms(200);
         _at->set_timeout(1000);
-
-        success = _at->send("AT&K0")  && _at->recv("OK");
-        success = _at->send("AT&K0")  && _at->recv("OK");
-        tr_info("Flow control switched");
-		if(success){
-
-
-            // Next section sets communication parameters depending on device type (See ticket HW 1233)
-            // Different Ublox devices support different maximal UART speed, thus we have to request the type with AT command 
-            // ----------------------- _at->send("AT+CGMM") ---------------
-            // SARA-U201 supports max 460800 bauds
-            // SARA-G350 supports max 115200 bauds
-            // Other devices will be set to default speed 115200 bauds
-
-            // In this section is also set the network LED on UBLOX devices with command
-            // ------- send("AT+UGPIOC=<GPIO_PIN>,2") --------------------
-
-            // SARA-U201
-            if(_at->send("AT+CGMM") && _at->recv("SARA-U201\nOK\n")){
-
-                // Set GPIO 16 (Network LED) to network mode
-                if(!(_at->send("AT+UGPIOC=16,2") && _at->recv("OK"))){
-                    tr_info("network LED cannot be set");
-                } 
-
-                // SARA-U201 supports faster baudrate AT+UGPIOC=16,2
-                if(_at->send("AT+IPR=460800") && _at->recv("OK")){ // 460800
-                    UARTSerial *pointer = (UARTSerial *)_fh;
-                    pointer->set_baud(460800);
-                    wait_ms(10);
-                    break;
-                }
-
-            // SARA-G350
-            }else if(_at->send("AT+CGMM") && _at->recv("SARA-G350\nOK\n")){
-
-                // Set GPIO 16 (Network LED) to network mode
-                if(!(_at->send("AT+UGPIOC=16,2") && _at->recv("OK"))){
-                    tr_info("network LED cannot be set");
-                } 
-
-                // SARA-G350 supports only 115200 baudrate 
-                if(_at->send("AT+IPR=115200") && _at->recv("OK")){ // 460800
-                    UARTSerial *pointer = (UARTSerial *)_fh;
-                    pointer->set_baud(115200);
-                    wait_ms(10);
-                    break;
-                }
-
-            // Other devices
-            }else{
-
-                if(_at->send("AT+IPR=115200") && _at->recv("OK")){ // 460800
-                    UARTSerial *pointer = (UARTSerial *)_fh;
-                    pointer->set_baud(115200);
-                    wait_ms(10);
-                    break;
-                }
-
-            }
-
-		}
+        if (_at->send("AT") && _at->recv("OK")) {
+            tr_info("Modem Ready.");
+            break;
+        }
 
         if (++retry_count > 10) {
             goto failure;
@@ -858,29 +794,14 @@ bool PPPCellularInterface::power_up()
     _at->set_timeout(8000);
 
     /*For more details regarding DCD and DTR circuitry, please refer to Modem AT manual */
-    /*
     success = _at->send("AT"
                         "E0;" //turn off modem echoing
                         "+CMEE=2;"//turn on verbose responses
                         "&K0"//turn off RTC/CTS handshaking
-                        //"+IPR=115200;"//setup baud rate
-                        "&C1"//set DCD circuit(109), changes in accordance with the carrier detect status
+                        "+IPR=115200;"//setup baud rate
+                        "&C1;"//set DCD circuit(109), changes in accordance with the carrier detect status
                         "&D0")//set DTR circuit, we ignore the state change of DTR
-                        && _at->recv("OK");
-
-    */
-
-    // Following set of settings commands cannot be put in one long command, because Ublox Device SARA-G350 is not able to 
-    // understand it. Thus it is needed to spread them. (See Ticket HW 1233)
-
-    //Setup basic settings
-    _at->send("ATE0");
-    _at->send("AT+CMEE=2");
-    _at->send("AT&K0");
-    _at->send("AT&C1");
-    _at->send("AT&D0");
-
-
+              && _at->recv("OK");
 
     if (!success) {
         goto failure;

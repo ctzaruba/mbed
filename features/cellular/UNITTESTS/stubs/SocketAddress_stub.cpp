@@ -73,6 +73,10 @@ SocketAddress::SocketAddress(const SocketAddress &addr)
 {
 }
 
+SocketAddress::~SocketAddress()
+{
+}
+
 bool SocketAddress::set_ip_address(const char *addr)
 {
     return false;
@@ -102,13 +106,14 @@ const void *SocketAddress::get_ip_bytes() const
 
 nsapi_version_t SocketAddress::get_ip_version() const
 {
-    nsapi_version_t ver;
+    nsapi_version_t ver = NSAPI_IPv6;
     return ver;
 }
 
 nsapi_addr_t SocketAddress::get_addr() const
 {
     nsapi_addr_t addr;
+    addr.version = NSAPI_IPv6;
     return _addr;
 }
 
@@ -120,6 +125,13 @@ uint16_t SocketAddress::get_port() const
 SocketAddress::operator bool() const
 {
     return false;
+}
+
+SocketAddress &SocketAddress::operator=(const SocketAddress &addr)
+{
+    set_addr(addr.get_addr());
+    set_port(addr.get_port());
+    return *this;
 }
 
 bool operator==(const SocketAddress &a, const SocketAddress &b)

@@ -27,8 +27,7 @@
 #include "CellularInformation.h"
 #include "NetworkStack.h"
 
-namespace mbed
-{
+namespace mbed {
 
 /**
  *  Class CellularDevice
@@ -36,8 +35,7 @@ namespace mbed
  *  An abstract interface that defines opening and closing of cellular interfaces.
  *  Deleting/Closing of opened interfaces can be done only via this class.
  */
-class CellularDevice
-{
+class CellularDevice {
 public:
     /** virtual Destructor
      */
@@ -83,19 +81,19 @@ public:
      */
     virtual void close_network() = 0;
 
-    /** Closes the opened CellularNetwork by deleting the CellularSMS instance.
+    /** Closes the opened CellularSMS by deleting the CellularSMS instance.
      */
     virtual void close_sms() = 0;
 
-    /** Closes the opened CellularNetwork by deleting the CellularPower instance.
+    /** Closes the opened CellularPower by deleting the CellularPower instance.
      */
     virtual void close_power() = 0;
 
-    /** Closes the opened CellularNetwork by deleting the CellularSIM instance.
+    /** Closes the opened CellularSIM by deleting the CellularSIM instance.
      */
     virtual void close_sim() = 0;
 
-    /** Closes the opened CellularNetwork by deleting the CellularInformation instance.
+    /** Closes the opened CellularInformation by deleting the CellularInformation instance.
      */
     virtual void close_information() = 0;
 
@@ -116,6 +114,16 @@ public:
      *  @return network stack
      */
     virtual NetworkStack *get_stack() = 0;
+
+    /** Initialize cellular module must be called right after module is ready.
+     *  For example, when multiple modules are supported in a single AT driver this function detects
+     *  and adapts to an actual module at runtime.
+     *
+     *  @param fh    file handle used in communication to modem.
+     *
+     *  @return 0 on success
+     */
+    virtual nsapi_error_t init_module(FileHandle *fh) = 0;
 };
 
 } // namespace mbed

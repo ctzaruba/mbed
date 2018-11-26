@@ -33,25 +33,35 @@ AT_CellularNetwork::~AT_CellularNetwork()
 {
 }
 
-nsapi_error_t AT_CellularNetwork::set_credentials(const char *apn,
-        const char *username, const char *password)
+nsapi_error_t AT_CellularNetwork::init()
 {
     return NSAPI_ERROR_OK;
 }
 
 nsapi_error_t AT_CellularNetwork::set_credentials(const char *apn,
-     AuthenticationType type, const char *username, const char *password)
+                                                  const char *username, const char *password)
+{
+    return NSAPI_ERROR_OK;
+}
+
+nsapi_error_t AT_CellularNetwork::set_credentials(const char *apn,
+                                                  AuthenticationType type, const char *username, const char *password)
 {
     return NSAPI_ERROR_OK;
 }
 
 nsapi_error_t AT_CellularNetwork::connect(const char *apn,
-        const char *username, const char *password)
+                                          const char *username, const char *password)
 {
     return connect();
 }
 
 nsapi_error_t AT_CellularNetwork::connect()
+{
+    return NSAPI_ERROR_OK;
+}
+
+nsapi_error_t AT_CellularNetwork::activate_context()
 {
     return NSAPI_ERROR_OK;
 }
@@ -80,28 +90,19 @@ nsapi_error_t AT_CellularNetwork::set_blocking(bool blocking)
     return NSAPI_ERROR_OK;;
 }
 
-nsapi_error_t AT_CellularNetwork::set_context_to_be_activated()
-{
-    return NSAPI_ERROR_OK;
-}
-
-//bool AT_CellularNetwork::set_new_context(nsapi_ip_stack_t stack, int cid)
-//{
-//  return false;
-//}
-
-//bool AT_CellularNetwork::get_context(nsapi_ip_stack_t requested_stack)
-//{
-//    return false;
-//}
-
-nsapi_ip_stack_t AT_CellularNetwork::string_to_stack_type(const char* pdp_type)
+nsapi_ip_stack_t AT_CellularNetwork::string_to_stack_type(const char *pdp_type)
 {
     return IPV4_STACK;
 }
 
-nsapi_error_t AT_CellularNetwork::set_registration_urc(bool urc_on)
+nsapi_error_t AT_CellularNetwork::set_registration_urc(RegistrationType type, bool urc_on)
 {
+    return NSAPI_ERROR_OK;
+}
+
+nsapi_error_t AT_CellularNetwork::get_network_registering_mode(NWRegisteringMode &mode)
+{
+    mode = NWModeAutomatic;
     return NSAPI_ERROR_OK;
 }
 
@@ -120,9 +121,9 @@ nsapi_error_t AT_CellularNetwork::get_cell_id(int &cell_id)
     return NSAPI_ERROR_OK;
 }
 
-bool AT_CellularNetwork::has_registration(RegistrationType reg_type)
+AT_CellularNetwork::RegistrationMode AT_CellularNetwork::has_registration(RegistrationType reg_type)
 {
-    return false;
+    return RegistrationModeDisable;
 }
 
 nsapi_error_t AT_CellularNetwork::set_attach(int timeout)
@@ -135,6 +136,10 @@ nsapi_error_t AT_CellularNetwork::get_attach(AttachStatus &status)
     return NSAPI_ERROR_OK;
 }
 
+nsapi_error_t AT_CellularNetwork::detach()
+{
+    return NSAPI_ERROR_OK;
+}
 
 nsapi_error_t AT_CellularNetwork::get_apn_backoff_timer(int &backoffTime)
 {
@@ -171,13 +176,19 @@ void AT_CellularNetwork::urc_no_carrier()
 
 }
 
-nsapi_error_t AT_CellularNetwork::set_access_technology_impl(operator_t::RadioAccessTechnology opsAct)
+nsapi_error_t AT_CellularNetwork::set_access_technology_impl(RadioAccessTechnology opsAct)
 {
     return NSAPI_ERROR_OK;
 }
 
-nsapi_error_t AT_CellularNetwork::set_access_technology(operator_t::RadioAccessTechnology opAct)
+nsapi_error_t AT_CellularNetwork::set_access_technology(RadioAccessTechnology opAct)
 {
+    return NSAPI_ERROR_OK;
+}
+
+nsapi_error_t AT_CellularNetwork::get_access_technology(RadioAccessTechnology &rat)
+{
+    rat = RAT_CATM1;
     return NSAPI_ERROR_OK;
 }
 
@@ -192,21 +203,21 @@ nsapi_error_t AT_CellularNetwork::set_ciot_optimization_config(Supported_UE_Opt 
     return NSAPI_ERROR_OK;
 }
 
-nsapi_error_t AT_CellularNetwork::get_ciot_optimization_config(Supported_UE_Opt& supported_opt,
-                                                               Preferred_UE_Opt& preferred_opt)
+nsapi_error_t AT_CellularNetwork::get_ciot_optimization_config(Supported_UE_Opt &supported_opt,
+                                                               Preferred_UE_Opt &preferred_opt)
 {
     return NSAPI_ERROR_OK;
 }
 
 nsapi_error_t AT_CellularNetwork::get_rate_control(
-        CellularNetwork::RateControlExceptionReports &reports,
-        CellularNetwork::RateControlUplinkTimeUnit &timeUnit, int &uplinkRate)
+    CellularNetwork::RateControlExceptionReports &reports,
+    CellularNetwork::RateControlUplinkTimeUnit &timeUnit, int &uplinkRate)
 {
     return NSAPI_ERROR_OK;
 }
 
 
-nsapi_error_t AT_CellularNetwork::get_pdpcontext_params(pdpContextList_t& params_list)
+nsapi_error_t AT_CellularNetwork::get_pdpcontext_params(pdpContextList_t &params_list)
 {
     return NSAPI_ERROR_OK;
 }
@@ -230,4 +241,16 @@ int AT_CellularNetwork::get_3gpp_error()
 {
     return 0;
 }
+
+nsapi_error_t AT_CellularNetwork::get_operator_names(operator_names_list &op_names)
+{
+    return NSAPI_ERROR_OK;
+}
+
+nsapi_error_t AT_CellularNetwork::do_user_authentication()
+{
+    return NSAPI_ERROR_OK;
+}
+
+
 

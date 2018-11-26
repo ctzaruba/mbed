@@ -25,6 +25,7 @@
 #include "lp_ticker_api.h"
 #include "platform_devices.h"
 
+#if DEVICE_LPTICKER
 /**
  * \brief Calculate clocks to us
  *
@@ -107,7 +108,14 @@ void lp_ticker_fire_interrupt(void)
     cmsdk_ticker_fire_interrupt(&timer_data);
 }
 
+void lp_ticker_free(void)
+{
+
+}
+
 void TIMER1_IRQHandler(void)
 {
     cmsdk_ticker_irq_handler(&timer_data);
 }
+
+#endif

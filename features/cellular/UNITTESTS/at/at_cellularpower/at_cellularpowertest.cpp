@@ -17,20 +17,21 @@
 #include "CppUTest/TestHarness.h"
 #include "test_at_cellularpower.h"
 
+// AStyle ignored as the definition is not clear due to preprocessor usage
+// *INDENT-OFF*
 TEST_GROUP(AT_CellularPower)
 {
-    Test_AT_CellularPower* unit;
+    Test_AT_CellularPower *unit;
 
-    void setup()
-    {
+    void setup() {
         unit = new Test_AT_CellularPower();
     }
 
-    void teardown()
-    {
+    void teardown() {
         delete unit;
     }
 };
+// *INDENT-ON*
 
 TEST(AT_CellularPower, Create)
 {
@@ -77,3 +78,17 @@ TEST(AT_CellularPower, test_AT_CellularPower_opt_receive_period)
     unit->test_AT_CellularPower_opt_receive_period();
 }
 
+TEST(AT_CellularPower, test_AT_CellularPower_is_device_ready)
+{
+    unit->test_AT_CellularPower_is_device_ready();
+}
+
+TEST(AT_CellularPower, test_AT_CellularPower_set_device_ready_urc_cb)
+{
+    unit->test_AT_CellularPower_set_device_ready_urc_cb();
+}
+
+TEST(AT_CellularPower, test_AT_CellularPower_remove_device_ready_urc_cb)
+{
+    unit->test_AT_CellularPower_remove_device_ready_urc_cb();
+}

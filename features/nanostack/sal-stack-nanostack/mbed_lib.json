@@ -1,0 +1,24 @@
+{
+    "name": "nanostack",
+    "config": {
+        "configuration": {
+            "help": "Build time configuration. Refer to Handbook for valid values. Default: full stack",
+            "value": "nanostack_full"
+        }
+    },
+    "macros": ["NS_USE_EXTERNAL_MBED_TLS"],
+    "target_overrides": {
+        "KW24D": {
+            "nanostack.configuration": "lowpan_router"
+        },
+        "NCS36510": {
+            "nanostack.configuration": "lowpan_router"
+        },
+        "BYZANCE_IODAG3E": {
+            "configuration": "lowpan_border_router"
+        },
+        "BYZANCE_IODAG3L": {
+            "configuration": "lowpan_host"
+        }
+    }
+}

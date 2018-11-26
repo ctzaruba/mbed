@@ -16,7 +16,6 @@
  */
 
 #ifndef EASY_CELLULAR_CONNECTION_H
-
 #define EASY_CELLULAR_CONNECTION_H
 
 #include "CellularConnectionFSM.h"
@@ -26,15 +25,13 @@
 
 #define USE_APN_LOOKUP (MBED_CONF_CELLULAR_USE_APN_LOOKUP || (NSAPI_PPP_AVAILABLE && MBED_CONF_PPP_CELL_IFACE_APN_LOOKUP))
 
-namespace mbed
-{
+namespace mbed {
 
 /** EasyCellularConnection class
  *
  *  Simplified adapter for cellular connection
  */
-class EasyCellularConnection: public CellularBase
-{
+class EasyCellularConnection: public CellularBase {
 
 public:
     EasyCellularConnection(bool debug = false);
@@ -118,6 +115,10 @@ public:
 
     /** Register callback for status reporting
      *
+     *  The specified status callback function will be called on status changes
+     *  on the network. The parameters on the callback are the event type and
+     *  event-type dependent reason parameter.
+     *
      *  @param status_cb The callback for status changes
      */
     virtual void attach(mbed::Callback<void(nsapi_event_t, intptr_t)> status_cb);
@@ -127,6 +128,31 @@ public:
      *  @param on         set true to enable debug traces
      */
     void modem_debug_on(bool on);
+
+    /** Sets the operator plmn which is used when registering to a network specified by plmn. If plmn is not set then automatic
+     *  registering is used when registering to a cellular network.
+     *
+     *  @param plmn operator in numeric format. See more from 3GPP TS 27.007 chapter 7.3.
+     */
+    void set_plmn(const char *plmn);
+
+    /** Get the cellular device from the cellular state machine
+     *
+     * @return cellular device
+     */
+    CellularDevice *get_device();
+
+    /** Get the UART serial file handle used by cellular subsystem
+     *
+     * @return address of cellular UART serial
+     */
+    UARTSerial *get_serial();
+
+    /** Set blocking.
+     *
+     * @param blocking true if blocking
+     */
+    virtual nsapi_error_t set_blocking(bool blocking);
 
 protected:
 
@@ -142,11 +168,13 @@ private:
      *  @return true to continue state machine
      */
     bool cellular_status(int state, int next_state);
+    void network_callback(nsapi_event_t ev, intptr_t ptr);
     nsapi_error_t init();
     nsapi_error_t check_connect();
 
     bool _is_connected;
     bool _is_initialized;
+    bool _blocking;
 #if USE_APN_LOOKUP
     bool _credentials_set;
 #endif // #if USE_APN_LOOKUP
@@ -154,8 +182,9 @@ private:
 
     UARTSerial _cellularSerial;
     rtos::Semaphore _cellularSemaphore;
-    CellularConnectionFSM _cellularConnectionFSM;
+    CellularConnectionFSM *_cellularConnectionFSM;
     nsapi_error_t _credentials_err;
+    Callback<void(nsapi_event_t, intptr_t)> _status_cb;
 };
 
 } // namespace
