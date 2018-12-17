@@ -134,7 +134,8 @@ static const APN_t apnlut[] = {
         _APN("pp.vodafone.co.uk", "wap", "wap")  /* pre-pay */
     },
     { /* Three */    "234-20",  _APN("three.co.uk",,) },
-    { /* Jersey */   "234-50",  _APN("TM",,) /* as used on u-blox C030 U201 boards */ },
+    { /* Jersey */   "234-50",  _APN("TM",,) /* BYZANCE HACK: APN is "jtm2m" is not correct for italian SIM cards, Use APN "TM" insted 
+    */    /* as used on u-blox C030 U201 boards */ },
 
 // 310 United States of America - US
     { /* T-Mobile */ "310-026,260,490",
