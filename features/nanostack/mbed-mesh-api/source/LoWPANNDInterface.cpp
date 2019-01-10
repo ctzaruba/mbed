@@ -48,32 +48,44 @@ nsapi_error_t Nanostack::LoWPANNDInterface::bringup(bool dhcp, const char *ip,
                                                     const char *netmask, const char *gw,
                                                     nsapi_ip_stack_t stack, bool blocking)
 {
-    nanostack_lock();
+    static bool connect_called = false;
+	if(!connect_called){
+		connect_called = true;
+		nanostack_lock();
 
-    if (register_phy() < 0) {
-        nanostack_unlock();
-        return NSAPI_ERROR_DEVICE_ERROR;
-    }
+		if (register_phy() < 0) {
+			nanostack_unlock();
+			return NSAPI_ERROR_DEVICE_ERROR;
+		}
 
-    _blocking = blocking;
+		_blocking = blocking;
 
-    // After the RF is up, we can seed the random from it.
-    randLIB_seed_random();
+		// After the RF is up, we can seed the random from it.
+		randLIB_seed_random();
 
-    mesh_error_t status = init();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
+		mesh_error_t status = init();
+		if (status != MESH_ERROR_NONE) {
+			nanostack_unlock();
+			return map_mesh_error(status);
+		}
 
-    status = mesh_connect();
-    if (status != MESH_ERROR_NONE) {
-        nanostack_unlock();
-        return map_mesh_error(status);
-    }
+		status = mesh_connect();
+		if (status != MESH_ERROR_NONE) {
+			nanostack_unlock();
+			return map_mesh_error(status);
+		}
 
-    // Release mutex before blocking
-    nanostack_unlock();
+		// Release mutex before blocking
+		nanostack_unlock();
+
+	} else {
+		if((_connect_status==NSAPI_STATUS_LOCAL_UP)||(_connect_status==NSAPI_STATUS_GLOBAL_UP)){
+			return NSAPI_ERROR_OK;
+		} else {
+			return NSAPI_ERROR_IN_PROGRESS;
+		}
+		return _connect_status;
+	}
 
     if (blocking) {
         // wait connection for ever
