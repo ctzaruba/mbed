@@ -71,8 +71,11 @@ typedef struct {
 /* Tasklet data */
 static tasklet_data_str_t *tasklet_data_ptr = NULL;
 static mac_api_t *mac_api = NULL;
+
+//BYZANCE HACK
 static uint8_t nwk_key[16]={0xa0,0xa1,0xa2,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xab,0xac,0xad,0xae,0xaf};
 static uint8_t nwk_name[16];
+//END OF BYZANCE HACK
 
 /* private function prototypes */
 void nd_tasklet_main(arm_event_s *event);
@@ -246,7 +249,9 @@ void nd_tasklet_configure_and_connect_to_network(void)
         tr_debug("Using PSK security mode.");
         tasklet_data_ptr->sec_mode = NET_SEC_MODE_PSK_LINK_SECURITY;
         tasklet_data_ptr->psk_sec_info.key_id = MBED_CONF_MBED_MESH_API_6LOWPAN_ND_PSK_KEY_ID;
+        //BYZANCE HACK
         memcpy(tasklet_data_ptr->psk_sec_info.security_key, nwk_key, 16);
+        //END OF BYZANCE HACK
     } else {
         tr_debug("Link-layer security NOT enabled.");
         tasklet_data_ptr->sec_mode = NET_SEC_MODE_NO_LINK_SECURITY;
@@ -266,8 +271,10 @@ void nd_tasklet_configure_and_connect_to_network(void)
     initialize_channel_list();
 
     // Configure scan options (NULL disables filter)
+    //BYZANCE HACK
     arm_nwk_6lowpan_link_nwk_id_filter_for_nwk_scan(
         tasklet_data_ptr->network_interface_id, nwk_name);
+    //END OF BYZANCE HACK
 
     arm_nwk_6lowpan_link_panid_filter_for_nwk_scan(
          tasklet_data_ptr->network_interface_id,

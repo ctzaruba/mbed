@@ -37,7 +37,9 @@ public:
      */
     LoWPANNDInterface(NanostackRfPhy *phy) : MeshInterfaceNanostack(phy) { }
 
+//BYZANCE HACK
     void set_credentials(char *name, uint8_t key[16]);
+//END OF BYZANCE HACK
 
     bool getRouterIpAddress(char *address, int8_t len);
 protected:

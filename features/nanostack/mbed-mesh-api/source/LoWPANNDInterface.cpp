@@ -44,6 +44,7 @@ nsapi_error_t LoWPANNDInterface::do_initialize()
     return NSAPI_ERROR_OK;
 }
 
+//BYZANCE HACK
 nsapi_error_t Nanostack::LoWPANNDInterface::bringup(bool dhcp, const char *ip,
                                                     const char *netmask, const char *gw,
                                                     nsapi_ip_stack_t stack, bool blocking)
@@ -98,6 +99,7 @@ nsapi_error_t Nanostack::LoWPANNDInterface::bringup(bool dhcp, const char *ip,
     return 0;
 
 }
+//END OF BYZANCE HACK
 
 nsapi_error_t Nanostack::LoWPANNDInterface::bringdown()
 {
@@ -181,6 +183,8 @@ MBED_WEAK MeshInterface *MeshInterface::get_target_default_instance()
 }
 #endif
 
+//BYZANCE HACK
 void LoWPANNDInterface::set_credentials(char *name, uint8_t key[16]){
 	nd_tasklet_set_credentials(name,key);
 }
+//END OF BYZANCE HACK
