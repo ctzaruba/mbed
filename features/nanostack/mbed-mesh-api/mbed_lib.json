@@ -124,7 +124,9 @@
             "mbed-mesh-api.use-malloc-for-heap": true,
             "mbed-mesh-api.6lowpan-nd-security-mode": "PSK",
             "mbed-mesh-api.6lowpan-nd-channel-page": 2,
-            "mbed-mesh-api.6lowpan-nd-channel": 1
+            "mbed-mesh-api.6lowpan-nd-channel": 1,
+            "mbed-mesh-api.heap-stat-info-definition": "mem_stat_t mesh_api_mem_stat",
+            "mbed-mesh-api.heap-stat-info": "&mesh_api_mem_stat"
 
         },
         "BYZANCE_IODAG3L": {
@@ -133,7 +135,9 @@
             "mbed-mesh-api.use-malloc-for-heap": true,
             "mbed-mesh-api.6lowpan-nd-security-mode": "PSK",
             "mbed-mesh-api.6lowpan-nd-channel-page": 2,
-            "mbed-mesh-api.6lowpan-nd-channel": 1
+            "mbed-mesh-api.6lowpan-nd-channel": 1,
+            "mbed-mesh-api.heap-stat-info-definition": "mem_stat_t mesh_api_mem_stat",
+            "mbed-mesh-api.heap-stat-info": "&mesh_api_mem_stat"
         }
 
     }
