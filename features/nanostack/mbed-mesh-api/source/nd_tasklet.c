@@ -444,7 +444,9 @@ int8_t nd_tasklet_network_init(int8_t device_id)
     return arm_nwk_interface_lowpan_init(mac_api, INTERFACE_NAME);
 }
 
+//BYZANCE HACK
 void nd_tasklet_set_credentials(char *name, uint8_t *k){
 	memcpy(nwk_key,k,16);
 	strncpy(nwk_name,name,16);
 }
+//END OF BYZANCE HACK
