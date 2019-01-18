@@ -33,8 +33,8 @@
 		#define EMAC_DEBUG(...);			{}
 #endif
 
+//BYZANCE HACK
 #if defined(BYZANCE_USE_ETH_HEAP)
-
 //allocate pointers in .bss 
 ETH_DMADescTypeDef* DMARxDscrTab;
 ETH_DMADescTypeDef* DMATxDscrTab;
@@ -61,6 +61,7 @@ __ALIGN_BEGIN uint8_t Rx_Buff[ETH_RXBUFNB][ETH_RX_BUF_SIZE] __ALIGN_END; /* Ethe
 #endif
 __ALIGN_BEGIN uint8_t Tx_Buff[ETH_TXBUFNB][ETH_TX_BUF_SIZE] __ALIGN_END; /* Ethernet Transmit Buffer */
 #endif
+//END OF BYZANCE HACK
 
 __weak uint8_t mbed_otp_mac_address(char *mac);
 void mbed_default_mac_address(char *mac);
@@ -149,6 +150,8 @@ bool STM32_EMAC::low_level_init_successful()
     HAL_ETH_Init(&EthHandle);
 
     /* Initialize Tx Descriptors list: Chain Mode */
+
+    //BYZANCE HACK
     #if defined(BYZANCE_USE_ETH_HEAP)
     uint8_t* tempTX;
     Tx_Buff = (uint8_t**)malloc(ETH_TXBUFNB * sizeof(uint8_t*));
@@ -166,10 +169,13 @@ bool STM32_EMAC::low_level_init_successful()
         return false;
     }
     #endif
+    //END OF BYZANCE HACK
     
     HAL_ETH_DMATxDescListInit(&EthHandle, DMATxDscrTab, &Tx_Buff[0][0], ETH_TXBUFNB);
 
     /* Initialize Rx Descriptors list: Chain Mode  */
+
+    //BYZANCE HACK
     #if defined(BYZANCE_USE_ETH_HEAP)
     uint8_t* tempRX;
     Rx_Buff = (uint8_t**)malloc(ETH_RXBUFNB * sizeof(uint8_t*));   //malloc pointers to buffers
@@ -189,6 +195,8 @@ bool STM32_EMAC::low_level_init_successful()
         return false;
     }
     #endif
+    //END OF BYZANCE HACK
+
     HAL_ETH_DMARxDescListInit(&EthHandle, DMARxDscrTab, &Rx_Buff[0][0], ETH_RXBUFNB);
 
     /* Configure MAC */
