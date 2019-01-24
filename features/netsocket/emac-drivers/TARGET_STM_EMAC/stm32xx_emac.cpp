@@ -13,6 +13,11 @@
 /* \brief Flags for worker thread */
 #define FLAG_RX                 1
 
+// this is defined in stm32f4xx_hal_eth.c too
+#ifndef ETH_TIMEOUT_AUTONEGO_COMPLETED
+#define ETH_TIMEOUT_AUTONEGO_COMPLETED    ((uint32_t)5000U)
+#endif
+
 /** \brief  Driver thread priority */
 #define THREAD_PRIORITY         (osPriorityHigh)
 
@@ -23,14 +28,16 @@
 #define STM_ETH_MTU_SIZE        1500
 #define STM_ETH_IF_NAME         "st"
 
-#define EMAC_DEBUG_ENABLED 0
+#define EMAC_DEBUG_ENABLED 1
 
 #define BYZANCE_USE_ETH_HEAP
 
+#define BYZANCE_DO_AUTONEGO 1
+
 #if EMAC_DEBUG_ENABLED
-		#define EMAC_DEBUG(...);			printf(__VA_ARGS__);
+	#define EMAC_DEBUG(...);	printf(__VA_ARGS__);
 #else
-		#define EMAC_DEBUG(...);			{}
+	#define EMAC_DEBUG(...);	{}
 #endif
 
 //BYZANCE HACK
@@ -129,8 +136,8 @@ bool STM32_EMAC::low_level_init_successful()
     /* Init ETH */
     uint8_t MACAddr[6];
     EthHandle.Instance = ETH;
-    EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_ENABLE;
-    EthHandle.Init.Speed = ETH_SPEED_100M;
+    EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_DISABLE;
+    EthHandle.Init.Speed = ETH_SPEED_10M;
     EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
     EthHandle.Init.PhyAddress = ETH_ARCH_PHY_ADDRESS;
 #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
@@ -421,12 +428,125 @@ void STM32_EMAC::thread_function(void *pvParameters)
     }
 }
 
+/*
+ * return 0 - not enabled
+ * return 1 - enabled
+ */
+bool STM32_EMAC::_autonego_enabled(){
+
+    uint32_t reg = 0;
+
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &reg) == HAL_OK) {
+
+		EMAC_DEBUG("_autonego_enabled: BCR = 0x%08X\n", reg);
+
+		// Autonegotiation enabled
+    	if((reg&PHY_AUTONEGOTIATION)==PHY_AUTONEGOTIATION) {
+
+    		EMAC_DEBUG("_autonego_enabled: autonego is enabled\n");
+
+    		return true;
+
+    	} else {
+
+    		EMAC_DEBUG("_autonego_enabled: autonego is disabled\n");
+
+    		return false;
+    	}
+    }
+
+	EMAC_DEBUG("_autonego_enabled: autonego check error\n");
+
+	return false;
+}
+
+/*
+ * return 0 - not enabled (timeout)
+ * return 1 - enabled
+ */
+bool STM32_EMAC::_perform_autonego(){
+
+	uint32_t tickstart = 0U;
+    uint32_t reg = 0;
+
+    if(!_autonego_enabled()){
+		EMAC_DEBUG("_perform_autonego: enabling autonego register\n");
+
+		/* Enable Autonegotiation function */
+		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
+
+		EMAC_DEBUG("_perform_autonego: autonego register enabled\n");
+    } else {
+
+    	EMAC_DEBUG("_perform_autonego: already enabled\n");
+
+    	// todo: maybe restart
+    }
+
+	/*
+	 * Wait for autonegotiation is completed - or timeout
+	 */
+	tickstart = HAL_GetTick();
+
+	do {
+
+		HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg);
+
+		/* Check for the Timeout */
+		if((HAL_GetTick() - tickstart ) > ETH_TIMEOUT_AUTONEGO_COMPLETED){
+
+			EMAC_DEBUG("_perform_autonego: BSR = 0x%08X\n", reg);
+
+			EMAC_DEBUG("_perform_autonego: autonego perform timeout\n");
+
+			return 0;
+		}
+
+	} while (((reg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE));
+
+	EMAC_DEBUG("_perform_autonego: autonego completed OK\n");
+
+	return 1;
+}
+
+bool STM32_EMAC::_link_up(){
+
+    uint32_t reg = 0;
+
+	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
+
+		EMAC_DEBUG("_link_up: BSR = 0x%08X\n", reg);
+
+		/* bit PHY_LINKED_STATUS is ON */
+		if ((reg & PHY_LINKED_STATUS)==PHY_LINKED_STATUS) {
+
+			EMAC_DEBUG("_link_up: link is up\n");
+			return true;
+
+		} else {
+
+			EMAC_DEBUG("_link_up: link is down\n");
+			return false;
+		}
+
+	}
+
+	EMAC_DEBUG("_link_up: determine error\n");
+
+	return false;
+}
+
 /**
  * This task checks phy link status and updates net status
  */
 void STM32_EMAC::phy_task()
 {
-    uint32_t status;
+
+	static int	link_previous = 0;
+
+	/*
+	 * MBED's original phy_task
+	uint32_t status;
 
     if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &status) == HAL_OK) {
         if (emac_link_state_cb) {
@@ -438,6 +558,125 @@ void STM32_EMAC::phy_task()
         }
         phy_status = status;
     }
+    */
+
+	if(_link_up()){
+
+		// link was down and now is up
+		if(link_previous == 0){
+
+			EMAC_DEBUG("_loop: link changed to UP\n");
+
+#if BYZANCE_DO_AUTONEGO
+			/*
+			 * AUTONEGO ADVERTISEMENT
+			 */
+			// write autonego advertisement support
+			if((HAL_ETH_WritePHYRegister(&EthHandle, 4, 0x01E1)) != HAL_OK) { // default 0x01A1
+				EMAC_DEBUG("_loop: advertisement err\n");
+				return;
+			}
+
+			// read it back
+			if((HAL_ETH_ReadPHYRegister(&EthHandle, 4, &phyreg)) != HAL_OK) {
+				EMAC_DEBUG("_loop: advertisement err\n");
+				return;
+			}
+
+			EMAC_DEBUG("_loop: ANAR=0x%04X\n", phyreg);
+
+
+			/*
+			 * START AUTONEGO AND WAIT UNTIL DONE
+			 */
+			if(!_perform_autonego()){
+
+				EMAC_DEBUG("_loop: autonego is not performed\n");
+
+				return;
+
+			}
+
+			EMAC_DEBUG("_loop: autonego done!!!\n");
+
+			/*
+			 * READ PARTNERS AUTONEGO STATUS
+			 */
+			if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
+				EMAC_DEBUG("_loop: advertisement err\n");
+				return;
+			}
+
+			EMAC_DEBUG("_loop: ANLPAR=0x%02X\n", phyreg);
+
+			/*
+			 * READ FINAL AUTONEGO STATE
+			 */
+			// Read the result of the auto-negotiation
+			if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &phyreg)) != HAL_OK) {
+				EMAC_DEBUG("_loop: autonego result reading ERROR\n");
+				return;
+			}
+
+			EMAC_DEBUG("_loop: autonego sr = 0x%02X\n", phyreg);
+
+			// Configure the MAC with the Duplex Mode fixed by the auto-negotiation process
+			if((phyreg & PHY_DUPLEX_STATUS) != (uint32_t)RESET){
+
+				// Set Ethernet duplex mode to Full-duplex following the auto-negotiation
+				EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
+				EMAC_DEBUG("_loop: autonego result: duplex FULL\n");
+
+			} else{
+				// Set Ethernet duplex mode to Half-duplex following the auto-negotiation
+				EthHandle.Init.DuplexMode = ETH_MODE_HALFDUPLEX;
+				EMAC_DEBUG("_loop: autonego result: duplex HALF\n");
+			}
+
+			// Configure the MAC with the speed fixed by the auto-negotiation process
+			if((phyreg & PHY_SPEED_STATUS) == PHY_SPEED_STATUS) {
+
+				// Set Ethernet speed to 10M following the auto-negotiation
+				EthHandle.Init.Speed = ETH_SPEED_10M;
+				EMAC_DEBUG("_loop: autonego result: speed 10M\n");
+
+			} else{
+
+				// Set Ethernet speed to 100M following the auto-negotiation
+				EthHandle.Init.Speed = ETH_SPEED_100M;
+				EMAC_DEBUG("_loop: autonego result: speed 100M\n");
+
+			}
+
+		    HAL_ETH_ConfigMAC(&EthHandle, (ETH_MACInitTypeDef *) NULL);
+
+		    HAL_ETH_Start(&EthHandle);
+
+		    EMAC_DEBUG("_loop: start done!\n");
+#endif
+
+			//tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+		    emac_link_state_cb(true);
+
+		}
+
+		link_previous = 1;
+
+
+	// link is currently down
+	} else {
+
+		// link was up and now is down
+		if(link_previous == 1){
+
+			EMAC_DEBUG("_loop: link changed to DOWN\n");
+
+			//tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
+			 emac_link_state_cb(false);
+		}
+
+		link_previous = 0;
+	}
 
 }
 

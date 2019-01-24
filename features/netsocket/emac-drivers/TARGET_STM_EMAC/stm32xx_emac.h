@@ -161,6 +161,11 @@ private:
     void enable_interrupts();
     void disable_interrupts();
 
+    // by Byzance
+    bool _autonego_enabled();
+    bool _perform_autonego();
+    bool _link_up();
+
     mbed_rtos_storage_thread_t thread_cb;
 #if defined (STM32F767xx) || defined (STM32F769xx) || defined (STM32F777xx)\
     || defined (STM32F779xx)
@@ -172,7 +177,10 @@ private:
     emac_link_state_change_cb_t emac_link_state_cb; /**< Link state change callback */
     EMACMemoryManager *memory_manager; /**< Memory manager */
 
-    uint32_t phy_status;
+    //uint32_t phy_status;
+
+    uint32_t phyreg = 0;
+
     int phy_task_handle; /**< Handle for phy task event */
 };
 
