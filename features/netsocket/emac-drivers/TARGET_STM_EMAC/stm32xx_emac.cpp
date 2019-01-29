@@ -138,7 +138,7 @@ bool STM32_EMAC::low_level_init_successful()
     EthHandle.Instance = ETH;
     EthHandle.Init.AutoNegotiation = ETH_AUTONEGOTIATION_DISABLE;
     EthHandle.Init.Speed = ETH_SPEED_10M;
-    EthHandle.Init.DuplexMode = ETH_MODE_FULLDUPLEX;
+    EthHandle.Init.DuplexMode = ETH_MODE_HALFDUPLEX;
     EthHandle.Init.PhyAddress = ETH_ARCH_PHY_ADDRESS;
 #if (MBED_MAC_ADDRESS_SUM != MBED_MAC_ADDR_INTERFACE)
     MACAddr[0] = MBED_MAC_ADDR_0;
@@ -154,6 +154,7 @@ bool STM32_EMAC::low_level_init_successful()
     EthHandle.Init.RxMode = ETH_RXINTERRUPT_MODE;
     EthHandle.Init.ChecksumMode = ETH_CHECKSUM_BY_SOFTWARE;
     EthHandle.Init.MediaInterface = ETH_MEDIA_INTERFACE_RMII;
+
     HAL_ETH_Init(&EthHandle);
 
     /* Initialize Tx Descriptors list: Chain Mode */
@@ -460,19 +461,25 @@ bool STM32_EMAC::_autonego_enabled(){
 	return false;
 }
 
+bool _enable_autonego(bool enable){
+
+}
+
 /*
- * return 0 - not enabled (timeout)
- * return 1 - enabled
+ * return 0 - failed (timeout)
+ * return 1 - completed
  */
+#ifdef NECHCI
 bool STM32_EMAC::_perform_autonego(){
 
 	uint32_t tickstart = 0U;
     uint32_t reg = 0;
 
+    /*
     if(!_autonego_enabled()){
 		EMAC_DEBUG("_perform_autonego: enabling autonego register\n");
 
-		/* Enable Autonegotiation function */
+		// Enable Autonegotiation function
 		HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION);
 
 		EMAC_DEBUG("_perform_autonego: autonego register enabled\n");
@@ -482,6 +489,7 @@ bool STM32_EMAC::_perform_autonego(){
 
     	// todo: maybe restart
     }
+    */
 
 	/*
 	 * Wait for autonegotiation is completed - or timeout
@@ -508,6 +516,7 @@ bool STM32_EMAC::_perform_autonego(){
 
 	return 1;
 }
+#endif
 
 bool STM32_EMAC::_link_up(){
 
@@ -515,7 +524,7 @@ bool STM32_EMAC::_link_up(){
 
 	if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &reg) == HAL_OK) {
 
-		EMAC_DEBUG("_link_up: BSR = 0x%08X\n", reg);
+		EMAC_DEBUG("_link_up: BSR (01) = 0x%04X\n", reg);
 
 		/* bit PHY_LINKED_STATUS is ON */
 		if ((reg & PHY_LINKED_STATUS)==PHY_LINKED_STATUS) {
@@ -537,12 +546,58 @@ bool STM32_EMAC::_link_up(){
 }
 
 /**
+ * @return 0 - OK
+ * @return 1 - error
+ */
+/*
+bool STM32_EMAC::_restart_autonego(){
+
+	EMAC_DEBUG("_loop: restarting autonego\n");
+
+	// write BCR
+	if (HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_RESTART_AUTONEGOTIATION) != HAL_OK) {
+		EMAC_DEBUG("_loop: BCR write failed\n");
+		return 1;
+	}
+
+	// restart autonego
+	autonego_running = HAL_GetTick();
+
+	EMAC_DEBUG("_loop: autonego restarted\n");
+	return 0;
+
+}
+*/
+
+/**
+ * @return 0 - OK
+ * @return 1 - error
+ */
+bool STM32_EMAC::_restart_driver(){
+
+	EMAC_DEBUG("_loop: restarting autonego\n");
+
+	// write BCR
+	if (HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_RESET) != HAL_OK) {
+		EMAC_DEBUG("_loop: BCR write failed\n");
+		return 1;
+	}
+
+	EMAC_DEBUG("_loop: driver restarted\n");
+	return 0;
+
+}
+
+/**
  * This task checks phy link status and updates net status
  */
 void STM32_EMAC::phy_task()
 {
 
 	static int	link_previous = 0;
+
+	EMAC_DEBUG("_loop: autonego done = %d\n", autonego_done);
+
 
 	/*
 	 * MBED's original phy_task
@@ -560,39 +615,127 @@ void STM32_EMAC::phy_task()
     }
     */
 
+	/*
+	for(uint32_t i = 0; i<6; i++){
+		// write autonego advertisement support
+		if((HAL_ETH_ReadPHYRegister(&EthHandle, i, &phyreg)) != HAL_OK) {
+			EMAC_DEBUG("reg %d read error\n", i);
+		} else {
+			EMAC_DEBUG("reg %d = 0x%04X\n", i, phyreg);
+		}
+	}
+	*/
+
 	if(_link_up()){
 
 		// link was down and now is up
 		if(link_previous == 0){
 
+			link_previous = 1;
+
 			EMAC_DEBUG("_loop: link changed to UP\n");
+			//tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
+		    if(emac_link_state_cb){
+		    	emac_link_state_cb(true);
+		    }
 
 #if BYZANCE_DO_AUTONEGO
-			/*
-			 * AUTONEGO ADVERTISEMENT
-			 */
-			// write autonego advertisement support
-			if((HAL_ETH_WritePHYRegister(&EthHandle, 4, 0x01E1)) != HAL_OK) { // default 0x01A1
+
+		// autonego is not enabled or running
+		if(!_autonego_enabled() && !autonego_running){
+
+			EMAC_DEBUG("_loop: autonego is not enabled. Checking capabilities\n");
+
+			// Get device capabilities
+			if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &phyreg)) != HAL_OK) {
 				EMAC_DEBUG("_loop: advertisement err\n");
 				return;
 			}
 
-			// read it back
+			/* get bytes 0.[15..11]
+			 */
+			capabilities = phyreg >> 11;
+			EMAC_DEBUG("_loop: supported capabilities = 0x%02X\n", capabilities);
+
+			// get autonego advertisement register
 			if((HAL_ETH_ReadPHYRegister(&EthHandle, 4, &phyreg)) != HAL_OK) {
 				EMAC_DEBUG("_loop: advertisement err\n");
 				return;
 			}
 
-			EMAC_DEBUG("_loop: ANAR=0x%04X\n", phyreg);
+			EMAC_DEBUG("_loop: advertised capabilites = 0x%02X\n", (phyreg>>5)&0x1F);
+
+			// advertised capabilities are different than supported
+			if(capabilities!=((phyreg>>5)&0x1F)){
+
+				// update advertised capabilities
+				phyreg|=capabilities<<5;
+
+				EMAC_DEBUG("_loop: reg 04 (ANLPAR) updated to 0x%08X\n", phyreg);
+
+				// write autonego advertisement support
+				if((HAL_ETH_WritePHYRegister(&EthHandle, 4, phyreg)) != HAL_OK) { // default 0x01A1
+					EMAC_DEBUG("_loop: advertisement err\n");
+					return;
+				}
+
+			} else {
+				EMAC_DEBUG("_loop: capabilities check ok\n");
+			}
+
+			/*
+			 * start autonego process
+			 */
+			if(HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, PHY_AUTONEGOTIATION)!=HAL_OK){
+				EMAC_DEBUG("_perform_autonego: autonego start failed\n");
+			}
+
+			EMAC_DEBUG("_perform_autonego: autonego process has started\n");
+
+			autonego_running = HAL_GetTick();
+
+			return;
+		} else {
+
+			// autonego is done or running
+			if((autonego_done) || (autonego_running)){
+				EMAC_DEBUG("_autonego is running or done\n");
+			} else {
+				EMAC_DEBUG("_autonego is not runnig or done - restart autonego process\n");
+
+				//_restart_autonego();
+			}
+
+		}
 
 
+#if AUTONEGO_FINISH
 			/*
 			 * START AUTONEGO AND WAIT UNTIL DONE
 			 */
 			if(!_perform_autonego()){
 
-				EMAC_DEBUG("_loop: autonego is not performed\n");
+				EMAC_DEBUG("_loop: autonego is not performed because timeout\n");
 
+				/*
+				 * RESTART AUTONEGO
+				 */
+				// read BCR
+				if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &phyreg) == HAL_OK) {
+					EMAC_DEBUG("_loop: BCR read failed\n");
+					return;
+				}
+
+				// enable 9th bit
+				phyreg |= PHY_RESTART_AUTONEGOTIATION;
+
+				// write BCR
+				if (HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BCR, &phyreg) == HAL_OK) {
+					EMAC_DEBUG("_loop: BCR write failed\n");
+					return;
+				}
+
+				EMAC_DEBUG("_loop: autonego restarted\n");
 				return;
 
 			}
@@ -600,7 +743,7 @@ void STM32_EMAC::phy_task()
 			EMAC_DEBUG("_loop: autonego done!!!\n");
 
 			/*
-			 * READ PARTNERS AUTONEGO STATUS
+			 * READ PARTNERS AUTONEGO STATUS determined during autonego
 			 */
 			if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
 				EMAC_DEBUG("_loop: advertisement err\n");
@@ -608,10 +751,12 @@ void STM32_EMAC::phy_task()
 			}
 
 			EMAC_DEBUG("_loop: ANLPAR=0x%02X\n", phyreg);
+			EMAC_DEBUG("_loop: partner capabilities=0x%02X\n", (phyreg>>5)&0x1F);
 
 			/*
 			 * READ FINAL AUTONEGO STATE
 			 */
+			/*
 			// Read the result of the auto-negotiation
 			if((HAL_ETH_ReadPHYRegister(&EthHandle, PHY_SR, &phyreg)) != HAL_OK) {
 				EMAC_DEBUG("_loop: autonego result reading ERROR\n");
@@ -647,6 +792,10 @@ void STM32_EMAC::phy_task()
 				EMAC_DEBUG("_loop: autonego result: speed 100M\n");
 
 			}
+			*/
+
+			EthHandle.Init.DuplexMode	= ETH_MODE_FULLDUPLEX;
+			EthHandle.Init.Speed 		= ETH_SPEED_100M;
 
 		    HAL_ETH_ConfigMAC(&EthHandle, (ETH_MACInitTypeDef *) NULL);
 
@@ -655,12 +804,9 @@ void STM32_EMAC::phy_task()
 		    EMAC_DEBUG("_loop: start done!\n");
 #endif
 
-			//tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_up, (void*) netif, 1);
-		    emac_link_state_cb(true);
+#endif
 
 		}
-
-		link_previous = 1;
 
 
 	// link is currently down
@@ -669,13 +815,88 @@ void STM32_EMAC::phy_task()
 		// link was up and now is down
 		if(link_previous == 1){
 
+			if(!autonego_running){
+				HAL_ETH_WritePHYRegister(&EthHandle, PHY_BCR, 0x00);
+				EMAC_DEBUG("BCR cleared\n");
+			} else {
+				EMAC_DEBUG("autonego running, dont't clear BCR\n");
+			}
+
+			link_previous = 0;
+
+			autonego_done = 0;
+
 			EMAC_DEBUG("_loop: link changed to DOWN\n");
 
-			//tcpip_callback_with_block((tcpip_callback_fn)netif_set_link_down, (void*) netif, 1);
-			 emac_link_state_cb(false);
+			if(emac_link_state_cb){
+				emac_link_state_cb(false);
+			}
 		}
 
-		link_previous = 0;
+	}
+
+	// autonego running
+	if(autonego_running){
+
+		if(HAL_ETH_ReadPHYRegister(&EthHandle, PHY_BSR, &phyreg)!=HAL_OK){
+			EMAC_DEBUG("_loop: BSR read failed\n");
+			return;
+		}
+
+		// autonego not finished yet
+		if((phyreg & PHY_AUTONEGO_COMPLETE) != PHY_AUTONEGO_COMPLETE){
+
+			EMAC_DEBUG("_loop: autonego is running, t = %d\n", HAL_GetTick()-autonego_running);
+
+			// autonego process timed out
+			if((HAL_GetTick()-autonego_running)>ETH_TIMEOUT_AUTONEGO_COMPLETED){
+
+				EMAC_DEBUG("_loop: autonego timed out\n");
+
+				// write some fucking register
+
+				//_restart_autonego();
+
+			}
+
+		// autonego done
+		} else {
+			EMAC_DEBUG("_loop: autonego finished, t = %d\n", HAL_GetTick()-autonego_running);
+
+			/*
+			 * READ PARTNERS AUTONEGO STATUS determined during autonego
+			 */
+			if((HAL_ETH_ReadPHYRegister(&EthHandle, 5, &phyreg)) != HAL_OK) {
+				EMAC_DEBUG("_loop: advertisement err\n");
+				return;
+			}
+
+			EMAC_DEBUG("_loop: ANLPAR=0x%02X\n", phyreg);
+			EMAC_DEBUG("_loop: partner capabilities=0x%02X\n", (phyreg>>5)&0x1F);
+
+			/*
+			 * TODO: determine speed and set proper values
+			 */
+
+			EthHandle.Init.DuplexMode	= ETH_MODE_FULLDUPLEX;
+			EthHandle.Init.Speed 		= ETH_SPEED_100M;
+
+		    HAL_ETH_ConfigMAC(&EthHandle, (ETH_MACInitTypeDef *) NULL);
+
+		    HAL_ETH_Start(&EthHandle);
+
+		    EMAC_DEBUG("_loop: start done!\n");
+
+			autonego_done = 1;
+
+			autonego_running = 0;
+		}
+
+	// autonego is NOT running
+	} else {
+
+		EMAC_DEBUG("_loop: autonego is not running\n");
+
 	}
 
 }

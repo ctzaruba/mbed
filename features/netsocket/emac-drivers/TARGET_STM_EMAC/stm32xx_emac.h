@@ -163,8 +163,10 @@ private:
 
     // by Byzance
     bool _autonego_enabled();
-    bool _perform_autonego();
+    bool _enable_autonego(bool enable);
     bool _link_up();
+    //bool _restart_autonego();
+    bool _restart_driver();
 
     mbed_rtos_storage_thread_t thread_cb;
 #if defined (STM32F767xx) || defined (STM32F769xx) || defined (STM32F777xx)\
@@ -180,6 +182,11 @@ private:
     //uint32_t phy_status;
 
     uint32_t phyreg = 0;
+    uint32_t capabilities = 0;
+
+    uint32_t	autonego_running = 0;
+
+    bool autonego_done = 0;
 
     int phy_task_handle; /**< Handle for phy task event */
 };
