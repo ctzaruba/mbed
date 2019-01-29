@@ -163,9 +163,8 @@ private:
 
     // by Byzance
     bool _autonego_enabled();
-    bool _enable_autonego(bool enable);
+    bool _set_capabilities();
     bool _link_up();
-    //bool _restart_autonego();
     bool _restart_driver();
 
     mbed_rtos_storage_thread_t thread_cb;
@@ -181,12 +180,15 @@ private:
 
     //uint32_t phy_status;
 
-    uint32_t phyreg = 0;
-    uint32_t capabilities = 0;
+    uint32_t	phyreg = 0;
 
+    uint32_t	capabilities_advertised	= 0;
+    uint32_t	capabilities_partner	= 0;
+
+    // variable contains timestamp with initial ms_tick or 0 if not running
     uint32_t	autonego_running = 0;
 
-    bool autonego_done = 0;
+    bool		autonego_done = 0;
 
     int phy_task_handle; /**< Handle for phy task event */
 };
