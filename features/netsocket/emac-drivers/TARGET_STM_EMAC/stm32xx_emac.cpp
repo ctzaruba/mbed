@@ -33,7 +33,7 @@
 #endif
 
 #ifndef EMAC_DEBUG_ENABLED
-#define EMAC_DEBUG_ENABLED		1
+#define EMAC_DEBUG_ENABLED		0
 #endif
 
 #ifndef BYZANCE_USE_ETH_HEAP
