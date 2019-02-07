@@ -635,6 +635,10 @@ void STM32_EMAC::phy_task() {
 			autonego_done = 1;
 
 			autonego_running = 0;
+
+			if(emac_link_state_cb){
+				emac_link_state_cb(true);
+			}
 		}
 
 	// autonego is NOT running
@@ -649,9 +653,11 @@ void STM32_EMAC::phy_task() {
 
 			EMAC_DEBUG("thread: link changed to UP\n");
 
+			/*
 			if(emac_link_state_cb){
 				emac_link_state_cb(true);
 			}
+			*/
 
 	#if EMAC_AUTONEGO_ENABLED
 
@@ -677,6 +683,12 @@ void STM32_EMAC::phy_task() {
 				autonego_running = HAL_GetTick();
 				return;
 
+			}
+
+	#else
+
+			if(emac_link_state_cb){
+				emac_link_state_cb(true);
 			}
 
 	#endif
